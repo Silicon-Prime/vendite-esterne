@@ -295,14 +295,14 @@ const isAdmin = () => BOOT && BOOT.role === 'admin';
   } else {
     const b = $('#dashBanner');
     b.style.display = 'flex';
-    b.innerHTML = `<div>${BOOT.creator.emoji || '👋'}</div><div><b>Ciao ${cap(BOOT.creator.name)}!</b> Qui trovi le tue vendite esterne, sempre aggiornate. La spunta «realizzato» la gestisce il team.</div>`;
+    b.innerHTML = `<div>${esc(BOOT.creator.emoji) || '👋'}</div><div><b>Ciao ${esc(cap(BOOT.creator.name))}!</b> Qui trovi le tue vendite esterne, sempre aggiornate. La spunta «realizzato» la gestisce il team.</div>`;
   }
   await reload();
   $('#gate').style.display = 'none';
   $('#app').style.display = 'block';
 })();
 
-function gateFail(t, m){ $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; }
+function gateFail(t, m){ $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; $('#gate').style.display=''; $('#app').style.display='none'; }
 function cap(s){ return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
 
 async function reload(keepMonth){
@@ -444,7 +444,7 @@ function renderTable(rows){
     const dd = r.d;
     const dateStr = `${dparts(dd).day} ${MESI_S[+dparts(dd).iso.slice(5,7)-1]} ${dparts(dd).iso.slice(0,4)}`;
     tr.innerHTML = `
-      ${admin && !creatorFilter ? `<td>${r.emoji} ${esc(cap(r.creator))}</td>` : ''}
+      ${admin && !creatorFilter ? `<td>${esc(r.emoji)} ${esc(cap(r.creator))}</td>` : ''}
       <td>${esc(r.venditore)}</td><td>${dateStr}</td><td>${esc(r.fan) || '—'}</td>
       <td class="num">${EUR(r.prezzo)}</td><td><span class="pill">${esc(r.provider)}</span></td>
       <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td>${admin ? '<td></td>' : ''}`;
@@ -455,8 +455,16 @@ function renderTable(rows){
     if (admin) chk.onclick = async () => {
       const nv = !r.realizzato;
       chk.classList.toggle('on', nv); chk.textContent = nv ? '✓ realizzato' : '○ da spuntare'; r.realizzato = nv;
-      try { await rpc('ve_set_realizzato', { p_token: TOKEN, p_sale_id: r.id, p_value: nv }); render(); }
-      catch(e){ toast('Errore di rete, riprova'); }
+      try {
+        const res = await rpc('ve_set_realizzato', { p_token: TOKEN, p_sale_id: r.id, p_value: nv });
+        if (res.error) throw new Error(res.error);
+        render();
+      }
+      catch(e){
+        r.realizzato = !nv;
+        chk.classList.toggle('on', r.realizzato); chk.textContent = r.realizzato ? '✓ realizzato' : '○ da spuntare';
+        toast('Modifica non salvata, riprova');
+      }
     };
     cell.appendChild(chk);
     if (admin) {
@@ -465,8 +473,12 @@ function renderTable(rows){
       del.onclick = async () => {
         if (!armed) { armed = true; del.classList.add('arm'); del.textContent = 'elimina?'; timer = setTimeout(()=>{armed=false; del.classList.remove('arm'); del.textContent='✕';}, 3500); return; }
         clearTimeout(timer);
-        try { await rpc('ve_delete_sale', { p_token: TOKEN, p_sale_id: r.id }); toast('Vendita eliminata'); reload(true); }
-        catch(e){ toast('Errore di rete, riprova'); }
+        try {
+          const res = await rpc('ve_delete_sale', { p_token: TOKEN, p_sale_id: r.id });
+          if (res.error) throw new Error(res.error);
+          toast('Vendita eliminata'); reload(true);
+        }
+        catch(e){ toast('Eliminazione non riuscita, riprova'); }
       };
       tr.lastElementChild.appendChild(del);
     }
@@ -537,7 +549,7 @@ async function renderLinks(){
     list.forEach(c => {
       const url = location.origin + location.pathname + '?t=' + c.token;
       const row = document.createElement('div'); row.className = 'linkrow';
-      row.innerHTML = `<div class="who">${c.emoji} ${esc(cap(c.name))}</div><code>${url}</code>`;
+      row.innerHTML = `<div class="who">${esc(c.emoji)} ${esc(cap(c.name))}</div><code>${url}</code>`;
       const b = document.createElement('button'); b.className = 'copybtn'; b.textContent = 'Copia link';
       b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = 'Copiato ✓'; setTimeout(()=>b.textContent='Copia link', 1800); } catch(e){ toast(url); } };
       row.appendChild(b);
