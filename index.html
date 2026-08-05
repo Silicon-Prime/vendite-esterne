@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendite Esterne — TrenBoost</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:#f9f9f7; --surface:#fcfcfb; --ink-1:#0b0b0b; --ink-2:#52514e; --ink-3:#898781;
+    --grid:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --s1:#2a78d6; --seq-250:#86b6ef; --seq-350:#5598e7; --seq-450:#2a78d6; --seq-550:#1c5cab; --seq-650:#104281;
+    --good:#0ca30c; --good-text:#006300; --bad:#d03b3b; --wash:rgba(42,120,214,0.10);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:#0d0d0d; --surface:#1a1a19; --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-3:#898781;
+    --grid:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,0.10);
+    --s1:#3987e5; --seq-450:#3987e5; --seq-650:#184f95;
+    --good-text:#0ca30c; --wash:rgba(57,135,229,0.14);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--page); color:var(--ink-1); font-size:14px; line-height:1.45; }
+  .shell { max-width:1080px; margin:0 auto; padding:20px 20px 64px; }
+
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .brand { display:flex; flex-direction:column; margin-right:auto; }
+  .brand h1 { font-size:18px; font-weight:650; letter-spacing:-0.01em; }
+  .brand span { font-size:12px; color:var(--ink-3); }
+  .tabs { display:flex; gap:4px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:4px; }
+  .tabs button { border:0; background:transparent; color:var(--ink-2); font:inherit; font-size:13px; font-weight:550; padding:7px 13px; border-radius:7px; cursor:pointer; }
+  .tabs button:hover { background:var(--wash); }
+  .tabs button.active { background:var(--s1); color:#fff; }
+  .theme-btn, .ghost-btn { border:1px solid var(--border); background:var(--surface); color:var(--ink-2); font:inherit; font-size:13px; padding:7px 12px; border-radius:10px; cursor:pointer; }
+
+  .subbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  .mnav { display:flex; align-items:center; gap:2px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:3px; }
+  .mnav button { border:0; background:transparent; color:var(--ink-2); font:inherit; font-size:14px; padding:5px 10px; border-radius:7px; cursor:pointer; }
+  .mnav button:hover { background:var(--wash); }
+  .mnav .mlabel { font-weight:600; font-size:13.5px; padding:5px 8px; min-width:120px; text-align:center; color:var(--ink-1); }
+  .fchips { display:flex; gap:6px; flex-wrap:wrap; }
+  .fchip { font-size:12.5px; font-weight:550; border:1px solid var(--border); background:var(--surface); color:var(--ink-2); border-radius:999px; padding:5px 12px; cursor:pointer; }
+  .fchip:hover { background:var(--wash); }
+  .fchip.on { background:var(--s1); border-color:var(--s1); color:#fff; }
+
+  .view { display:none; } .view.active { display:block; }
+  .banner { display:flex; gap:10px; align-items:flex-start; background:var(--wash); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:13px; color:var(--ink-2); }
+  .banner b { color:var(--ink-1); }
+  .grid { display:grid; gap:14px; }
+  .kpis { grid-template-columns:repeat(4,1fr); margin-bottom:14px; }
+  .two-col { grid-template-columns:1fr 1fr; margin-bottom:14px; }
+  @media (max-width:760px){ .kpis{grid-template-columns:repeat(2,1fr);} .two-col{grid-template-columns:1fr;} }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px; }
+  .card h3 { font-size:13px; font-weight:600; color:var(--ink-2); margin-bottom:2px; }
+  .card .sub { font-size:12px; color:var(--ink-3); margin-bottom:12px; }
+
+  .tile .label { font-size:12px; color:var(--ink-2); }
+  .tile .value { font-size:26px; font-weight:650; letter-spacing:-0.01em; margin-top:2px; }
+  .tile.hero .value { font-size:44px; }
+  .tile .meta { font-size:12px; color:var(--ink-3); margin-top:2px; }
+
+  .colchart { display:flex; align-items:flex-end; gap:6px; height:180px; border-bottom:1px solid var(--baseline); padding-top:8px; position:relative; }
+  .colchart .colwrap { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0; cursor:default; }
+  .colchart .col { width:100%; max-width:24px; background:var(--s1); border-radius:4px 4px 0 0; min-height:2px; }
+  .colchart .colwrap:hover .col { background:var(--seq-550); }
+  .collabels { display:flex; gap:6px; margin-top:6px; }
+  .collabels span { flex:1; text-align:center; font-size:10.5px; color:var(--ink-3); overflow:hidden; white-space:nowrap; }
+  .gridlines { position:absolute; inset:0; pointer-events:none; }
+  .gridlines div { position:absolute; left:0; right:0; border-top:1px solid var(--grid); }
+  .gridlines span { position:absolute; right:0; transform:translateY(-100%); font-size:10.5px; color:var(--ink-3); padding-bottom:1px; }
+
+  .hbars { display:flex; flex-direction:column; gap:10px; }
+  .hbar-row { display:grid; grid-template-columns:130px 1fr 70px; align-items:center; gap:10px; }
+  .hbar-row .name { font-size:12.5px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hbar-track { height:18px; display:flex; align-items:center; }
+  .hbar-fill { height:18px; border-radius:0 4px 4px 0; min-width:2px; }
+  .hbar-row .val { font-size:12.5px; font-weight:600; color:var(--ink-1); text-align:right; font-variant-numeric:tabular-nums; }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-3); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--baseline); white-space:nowrap; }
+  tbody td { padding:8px 10px; border-bottom:1px solid var(--grid); color:var(--ink-2); white-space:nowrap; }
+  tbody td.num { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; color:var(--ink-1); }
+  tbody tr:hover { background:var(--wash); }
+  .pill { display:inline-block; font-size:11.5px; font-weight:550; padding:2px 9px; border-radius:999px; border:1px solid var(--border); color:var(--ink-2); white-space:nowrap; }
+  .check { display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none; font-size:12px; color:var(--ink-3); border:1px solid var(--border); border-radius:999px; padding:2px 10px; }
+  .check.on { color:var(--good-text); border-color:var(--good); font-weight:600; }
+  .check.ro { cursor:default; }
+  .del { cursor:pointer; color:var(--ink-3); font-size:13px; padding:2px 7px; border-radius:6px; }
+  .del:hover { background:var(--wash); }
+  .del.arm { color:#fff; background:var(--bad); font-size:11.5px; font-weight:600; }
+
+  .formgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px 16px; max-width:720px; }
+  .formgrid .full { grid-column:1 / -1; }
+  @media (max-width:640px){ .formgrid{grid-template-columns:1fr;} }
+  label.f { display:flex; flex-direction:column; gap:5px; font-size:12.5px; font-weight:600; color:var(--ink-2); }
+  input, select, textarea { font:inherit; color:var(--ink-1); background:var(--page); border:1px solid var(--border); border-radius:9px; padding:9px 11px; }
+  input:focus, select:focus { outline:2px solid var(--s1); outline-offset:-1px; }
+  .btn { font:inherit; font-weight:600; font-size:14px; color:#fff; background:var(--s1); border:0; border-radius:10px; padding:11px 22px; cursor:pointer; }
+  .btn:hover { background:var(--seq-550); }
+  .btn[disabled] { opacity:.6; cursor:default; }
+  .hint { font-size:12px; color:var(--ink-3); margin-top:10px; }
+
+  .linkrow { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--grid); }
+  .linkrow:last-child { border-bottom:none; }
+  .linkrow .who { font-weight:600; min-width:170px; }
+  .linkrow code { font-size:11px; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .copybtn { border:1px solid var(--border); background:var(--surface); color:var(--ink-2); font:inherit; font-size:12px; padding:5px 11px; border-radius:8px; cursor:pointer; white-space:nowrap; }
+  .copybtn:hover { background:var(--wash); }
+
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(90px); background:var(--ink-1); color:var(--page); font-size:13px; font-weight:550; padding:10px 18px; border-radius:10px; transition:transform .25s ease; z-index:50; visibility:hidden; max-width:90vw; }
+  .toast.show { transform:translateX(-50%) translateY(0); visibility:visible; }
+  #tip { position:fixed; pointer-events:none; z-index:40; display:none; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:7px 11px; font-size:12px; color:var(--ink-2); box-shadow:0 4px 16px rgba(0,0,0,0.12); }
+  #tip b { color:var(--ink-1); font-variant-numeric:tabular-nums; }
+
+  .gate { min-height:70vh; display:flex; align-items:center; justify-content:center; }
+  .gate .card { max-width:420px; text-align:center; padding:34px 30px; }
+  .gate h2 { font-size:18px; margin-bottom:8px; }
+  .gate p { color:var(--ink-2); font-size:13.5px; }
+  .spin { width:26px; height:26px; border:3px solid var(--grid); border-top-color:var(--s1); border-radius:50%; margin:0 auto 14px; animation:sp 0.8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .empty { text-align:center; color:var(--ink-3); padding:34px 0; font-size:13.5px; }
+  footer { margin-top:28px; font-size:12px; color:var(--ink-3); text-align:center; }
+</style>
+</head>
+<body>
+<div class="shell" id="app" style="display:none;">
+  <header>
+    <div class="brand">
+      <h1>💸 Vendite Esterne</h1>
+      <span id="who"></span>
+    </div>
+    <nav class="tabs" id="tabs" style="display:none;">
+      <button data-view="dash" class="active">Dashboard</button>
+      <button data-view="add">＋ Nuova vendita</button>
+      <button data-view="links">🔗 Link</button>
+    </nav>
+    <button class="theme-btn" id="themeBtn">◐ Tema</button>
+  </header>
+
+  <div class="subbar" id="subbar">
+    <div class="mnav">
+      <button id="mPrev">‹</button>
+      <div class="mlabel" id="mLabel">—</div>
+      <button id="mNext">›</button>
+    </div>
+    <button class="ghost-btn" id="mAll">Tutti i mesi</button>
+    <div class="fchips" id="creatorChips" style="margin-left:auto;"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section class="view active" id="view-dash">
+    <div class="banner" id="dashBanner" style="display:none;"></div>
+    <div class="grid kpis">
+      <div class="card tile hero"><div class="label" id="k1l">Totale</div><div class="value" id="k1">—</div><div class="meta" id="k1m"></div></div>
+      <div class="card tile"><div class="label">Scontrino medio</div><div class="value" id="k2">—</div><div class="meta">per transazione</div></div>
+      <div class="card tile"><div class="label" id="k3l">Miglior giorno</div><div class="value" id="k3">—</div><div class="meta" id="k3m"></div></div>
+      <div class="card tile"><div class="label">Verificate</div><div class="value" id="k4">—</div><div class="meta">spunta «realizzato»</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <h3>Andamento giornaliero</h3>
+      <div class="sub" id="dailySub"></div>
+      <div id="daily"></div>
+    </div>
+    <div class="grid two-col">
+      <div class="card" id="cardA"><h3 id="cardAt">Per venditore</h3><div class="sub">Incasso del periodo</div><div class="hbars" id="hbA"></div></div>
+      <div class="card"><h3>Provider di pagamento</h3><div class="sub">Dove sono arrivati i soldi</div><div class="hbars" id="hbB"></div></div>
+    </div>
+    <div class="card">
+      <h3>Registro</h3>
+      <div class="sub" id="regSub"></div>
+      <div style="overflow-x:auto;"><table id="reg"><thead></thead><tbody></tbody></table></div>
+      <div class="empty" id="regEmpty" style="display:none;">Nessuna vendita nel periodo selezionato.</div>
+    </div>
+  </section>
+
+  <!-- NUOVA VENDITA (admin) -->
+  <section class="view" id="view-add">
+    <div class="card" style="margin-bottom:14px;">
+      <h3>Registra una vendita esterna</h3>
+      <div class="sub">La vendita entra subito nel database e nelle viste delle creator</div>
+      <form id="addForm" class="formgrid">
+        <label class="f">Venditore
+          <input type="text" name="venditore" list="dlVend" required placeholder="Chi ha chiuso la vendita">
+          <datalist id="dlVend"></datalist>
+        </label>
+        <label class="f">Data e ora
+          <input type="datetime-local" name="dataora" required>
+        </label>
+        <label class="f">Creator
+          <select name="creator" required id="selCreator"></select>
+        </label>
+        <label class="f">@ Fan
+          <input type="text" name="fan" placeholder="@username o nome fan (facoltativo)">
+        </label>
+        <label class="f">Prezzo (€)
+          <input type="number" name="prezzo" min="0.01" step="0.01" required placeholder="150">
+        </label>
+        <label class="f">Provider di pagamento
+          <input type="text" name="provider" list="dlProv" required placeholder="es. IBAN CREATOR">
+          <datalist id="dlProv"></datalist>
+        </label>
+        <label class="f full">Note
+          <input type="text" name="note" placeholder="es. pack custom, videocall, contabilizzata il…">
+        </label>
+        <label class="f" style="flex-direction:row; align-items:center; gap:8px;">
+          <input type="checkbox" name="realizzato" style="width:16px;height:16px;"> Già realizzato / verificato
+        </label>
+        <div class="full"><button class="btn" type="submit" id="addBtn">Aggiungi al registro</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Nuova creator</h3>
+      <div class="sub">Crea la scheda e ottieni subito il suo link personale</div>
+      <form id="creatorForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+        <label class="f" style="flex:1; min-width:200px;">Nome
+          <input type="text" name="cname" required placeholder="es. LUNA BUFO">
+        </label>
+        <label class="f" style="width:90px;">Emoji
+          <input type="text" name="cemoji" placeholder="💜" maxlength="4">
+        </label>
+        <button class="btn" type="submit">Crea</button>
+      </form>
+      <div class="hint" id="newCreatorOut"></div>
+    </div>
+  </section>
+
+  <!-- LINK (admin) -->
+  <section class="view" id="view-links">
+    <div class="banner"><div>🔑</div><div><b>Link personali.</b> Ogni creator vede <b>solo</b> le sue vendite dal suo link. Il link con cui hai aperto tu questa pagina è quello <b>agenzia</b>: non condividerlo mai con le creator.</div></div>
+    <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
+  </section>
+
+  <footer>Vendite Esterne · database Supabase riservato — accesso solo tramite link personali</footer>
+</div>
+
+<div class="gate" id="gate">
+  <div class="card"><div class="spin" id="gateSpin"></div><h2 id="gateTitle">Caricamento…</h2><p id="gateMsg">Sto aprendo la dashboard.</p></div>
+</div>
+
+<div id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= config ================= */
+const SUPA = 'https://mnlkiqkywvlgcbbkhdsy.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubGtpcWt5d3ZsZ2NiYmtoZHN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3MjE0NzgsImV4cCI6MjEwMDI5NzQ3OH0.0p7YsIo0M9xEW_jiHLpwOc0VISptFj_SVkhaokncx-8';
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+
+const $ = s => document.querySelector(s);
+const EUR = n => '€ ' + (+n).toLocaleString('it-IT', {minimumFractionDigits: (n % 1 ? 2 : 0), maximumFractionDigits: 2});
+const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const MESI_S = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const TZ = 'Europe/Rome';
+
+async function rpc(fn, params) {
+  const r = await fetch(`${SUPA}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'apikey': ANON, 'authorization': 'Bearer ' + ANON },
+    body: JSON.stringify(params)
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/* date helpers (Europe/Rome) */
+const dparts = d => {
+  const p = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
+  return { ym: p.slice(0,7), day: +p.slice(8,10), iso: p };
+};
+const wday = d => new Intl.DateTimeFormat('it-IT', { timeZone: TZ, weekday: 'short' }).format(d);
+
+/* ================= stato ================= */
+let BOOT = null, ROWS = [], MONTHS = [], monthIdx = -1, allMonths = false, creatorFilter = null;
+const isAdmin = () => BOOT && BOOT.role === 'admin';
+
+/* ================= avvio ================= */
+(async function init(){
+  if (new URLSearchParams(location.search).get('theme') === 'light') document.documentElement.dataset.theme = 'light';
+  else if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+  else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+
+  if (!TOKEN) return gateFail('Link mancante', 'Apri la dashboard con il tuo link personale (chiedi al team se non lo hai).');
+  try {
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
+  } catch (e) {
+    return gateFail('Errore di connessione', 'Non riesco a raggiungere il database. Riprova tra qualche istante.');
+  }
+  if (!BOOT.role) return gateFail('Link non valido', 'Questo link non è attivo. Chiedi al team il tuo link personale aggiornato.');
+
+  $('#who').textContent = isAdmin() ? 'Vista agenzia · tutte le creator' : `Pagina personale di ${cap(BOOT.creator.name)}`;
+  if (isAdmin()) {
+    $('#tabs').style.display = 'flex';
+    fillAdminForm();
+    renderLinks();
+  } else {
+    const b = $('#dashBanner');
+    b.style.display = 'flex';
+    b.innerHTML = `<div>${BOOT.creator.emoji || '👋'}</div><div><b>Ciao ${cap(BOOT.creator.name)}!</b> Qui trovi le tue vendite esterne, sempre aggiornate. La spunta «realizzato» la gestisce il team.</div>`;
+  }
+  await reload();
+  $('#gate').style.display = 'none';
+  $('#app').style.display = 'block';
+})();
+
+function gateFail(t, m){ $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; }
+function cap(s){ return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
+
+async function reload(keepMonth){
+  const data = await rpc('ve_sales', { p_token: TOKEN });
+  if (data.error) return gateFail('Accesso negato', 'Il link non è più valido.');
+  ROWS = data.map(r => ({ ...r, d: new Date(r.sold_at), prezzo: +r.prezzo }));
+  const prev = keepMonth && MONTHS[monthIdx];
+  MONTHS = [...new Set(ROWS.map(r => dparts(r.d).ym))].sort();
+  if (!MONTHS.length) { const now = dparts(new Date()).ym; MONTHS = [now]; }
+  monthIdx = prev && MONTHS.indexOf(prev) >= 0 ? MONTHS.indexOf(prev) : MONTHS.length - 1;
+  render();
+}
+
+/* ================= filtri ================= */
+function currentRows(){
+  let rows = ROWS;
+  if (!allMonths) { const ym = MONTHS[monthIdx]; rows = rows.filter(r => dparts(r.d).ym === ym); }
+  if (isAdmin() && creatorFilter) rows = rows.filter(r => r.creator_id === creatorFilter);
+  return rows;
+}
+function periodLabel(){
+  if (allMonths) return 'tutti i mesi';
+  const [y, m] = MONTHS[monthIdx].split('-');
+  return MESI[+m - 1] + ' ' + y;
+}
+
+$('#mPrev').onclick = () => { if (allMonths) allMonths = false; else if (monthIdx > 0) monthIdx--; render(); };
+$('#mNext').onclick = () => { if (allMonths) allMonths = false; else if (monthIdx < MONTHS.length - 1) monthIdx++; render(); };
+$('#mAll').onclick = () => { allMonths = !allMonths; render(); };
+$('#themeBtn').onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = (r.dataset.theme === 'dark') ? 'light' : 'dark';
+};
+$('#tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  $('#view-' + btn.dataset.view).classList.add('active');
+  $('#subbar').style.display = btn.dataset.view === 'dash' ? 'flex' : 'none';
+});
+
+/* ================= render ================= */
+function render(){
+  $('#mLabel').textContent = allMonths ? 'Tutti i mesi' : cap(periodLabel());
+  $('#mAll').textContent = allMonths ? '◂ Torna al mese' : 'Tutti i mesi';
+
+  if (isAdmin()) {
+    const chips = $('#creatorChips'); chips.replaceChildren();
+    const mk = (label, id) => {
+      const c = document.createElement('button'); c.className = 'fchip' + ((creatorFilter ?? null) === id ? ' on' : '');
+      c.textContent = label; c.onclick = () => { creatorFilter = id; render(); };
+      chips.appendChild(c);
+    };
+    mk('Tutte', null);
+    BOOT.creators.filter(c => c.active).forEach(c => mk(`${c.emoji} ${cap(c.name)}`, c.id));
+  }
+
+  const rows = currentRows();
+  const tot = rows.reduce((s, r) => s + r.prezzo, 0);
+  const verif = rows.filter(r => r.realizzato).length;
+
+  $('#k1l').textContent = 'Totale ' + (allMonths ? 'complessivo' : periodLabel());
+  $('#k1').textContent = EUR(tot);
+  $('#k1m').textContent = rows.length + ' vendite esterne';
+  $('#k2').textContent = rows.length ? EUR(Math.round(tot / rows.length)) : '—';
+
+  const daily = new Map();
+  rows.forEach(r => { const k = dparts(r.d).iso; daily.set(k, (daily.get(k) || 0) + r.prezzo); });
+  let best = null; daily.forEach((v, k) => { if (!best || v > best[1]) best = [k, v]; });
+  if (best) {
+    const bd = new Date(best[0] + 'T12:00:00');
+    $('#k3').textContent = EUR(best[1]);
+    $('#k3m').textContent = wday(bd) + ' ' + bd.getDate() + ' ' + MESI_S[bd.getMonth()];
+  } else { $('#k3').textContent = '—'; $('#k3m').textContent = ''; }
+  $('#k4').innerHTML = `${verif}<span style="font-size:14px;font-weight:500;color:var(--ink-3);"> su ${rows.length}</span>`;
+
+  $('#dailySub').textContent = 'Incasso per giorno · ' + periodLabel();
+  renderColumns($('#daily'), [...daily.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v]) => [ +k.slice(8,10), v, k ]));
+
+  const groupSum = (keyFn) => { const m = new Map(); rows.forEach(r => { const k = keyFn(r); m.set(k, (m.get(k)||0) + r.prezzo); }); return [...m.entries()].sort((a,b)=>b[1]-a[1]); };
+  if (isAdmin() && !creatorFilter) { $('#cardAt').textContent = 'Per creator'; renderHBars($('#hbA'), groupSum(r => `${r.emoji} ${cap(r.creator)}`)); }
+  else { $('#cardAt').textContent = 'Per venditore'; renderHBars($('#hbA'), groupSum(r => r.venditore)); }
+  renderHBars($('#hbB'), groupSum(r => r.provider));
+
+  renderTable(rows);
+}
+
+function renderColumns(el, data){
+  el.replaceChildren();
+  if (!data.length) { el.innerHTML = '<div class="empty">Nessuna vendita nel periodo.</div>'; return; }
+  const max = niceCeil(Math.max(...data.map(d => d[1])));
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<div class="colchart"><div class="gridlines">
+      <div style="top:0%"><span>${EUR(max)}</span></div>
+      <div style="top:50%"><span>${EUR(max/2)}</span></div>
+    </div></div><div class="collabels"></div>`;
+  const chart = wrap.querySelector('.colchart'), labels = wrap.querySelector('.collabels');
+  data.forEach(([day, val, iso]) => {
+    const cw = document.createElement('div'); cw.className = 'colwrap';
+    const c = document.createElement('div'); c.className = 'col';
+    c.style.height = Math.max(2, (val / max) * 100) + '%';
+    cw.appendChild(c);
+    cw.addEventListener('mousemove', e => showTip(e, `${iso.split('-').reverse().join('/')} — <b>${EUR(val)}</b>`));
+    cw.addEventListener('mouseleave', hideTip);
+    chart.appendChild(cw);
+    const l = document.createElement('span'); l.textContent = day; labels.appendChild(l);
+  });
+  el.replaceChildren(...wrap.children);
+}
+
+const SEQ = ['var(--seq-650)','var(--seq-550)','var(--seq-450)','var(--seq-350)','var(--seq-250)','var(--seq-250)','var(--seq-250)','var(--seq-250)'];
+function renderHBars(el, data){
+  el.replaceChildren();
+  if (!data.length) { el.innerHTML = '<div class="empty">—</div>'; return; }
+  const max = data[0][1], total = data.reduce((s,d)=>s+d[1],0);
+  data.forEach(([name, val], i) => {
+    const row = document.createElement('div'); row.className = 'hbar-row';
+    row.innerHTML = `<div class="name">${esc(name)}</div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${Math.max(1,(val/max)*100)}%;background:${SEQ[Math.min(i,SEQ.length-1)]}"></div></div>
+      <div class="val">${EUR(val)}</div>`;
+    row.addEventListener('mousemove', e => showTip(e, `${esc(name)} — <b>${EUR(val)}</b> · ${Math.round(val/total*100)}%`));
+    row.addEventListener('mouseleave', hideTip);
+    el.appendChild(row);
+  });
+}
+
+function renderTable(rows){
+  const admin = isAdmin();
+  $('#regSub').textContent = (admin ? 'Tutte le vendite · ' : 'Le tue vendite · ') + periodLabel();
+  $('#reg thead').innerHTML = `<tr>
+    ${admin && !creatorFilter ? '<th>Creator</th>' : ''}
+    <th>Venditore</th><th>Data</th><th>Fan</th><th style="text-align:right;">Prezzo</th><th>Provider</th><th>Note</th><th>Realizzato</th>${admin ? '<th></th>' : ''}
+  </tr>`;
+  const tb = $('#reg tbody'); tb.replaceChildren();
+  const sorted = [...rows].sort((a,b) => b.d - a.d);
+  $('#regEmpty').style.display = sorted.length ? 'none' : 'block';
+  sorted.forEach(r => {
+    const tr = document.createElement('tr');
+    const dd = r.d;
+    const dateStr = `${dparts(dd).day} ${MESI_S[+dparts(dd).iso.slice(5,7)-1]} ${dparts(dd).iso.slice(0,4)}`;
+    tr.innerHTML = `
+      ${admin && !creatorFilter ? `<td>${r.emoji} ${esc(cap(r.creator))}</td>` : ''}
+      <td>${esc(r.venditore)}</td><td>${dateStr}</td><td>${esc(r.fan) || '—'}</td>
+      <td class="num">${EUR(r.prezzo)}</td><td><span class="pill">${esc(r.provider)}</span></td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td>${admin ? '<td></td>' : ''}`;
+    const cell = tr.children[tr.children.length - (admin ? 2 : 1)];
+    const chk = document.createElement('span');
+    chk.className = 'check' + (r.realizzato ? ' on' : '') + (admin ? '' : ' ro');
+    chk.textContent = r.realizzato ? '✓ realizzato' : (admin ? '○ da spuntare' : '— in verifica');
+    if (admin) chk.onclick = async () => {
+      const nv = !r.realizzato;
+      chk.classList.toggle('on', nv); chk.textContent = nv ? '✓ realizzato' : '○ da spuntare'; r.realizzato = nv;
+      try { await rpc('ve_set_realizzato', { p_token: TOKEN, p_sale_id: r.id, p_value: nv }); render(); }
+      catch(e){ toast('Errore di rete, riprova'); }
+    };
+    cell.appendChild(chk);
+    if (admin) {
+      const del = document.createElement('span'); del.className = 'del'; del.textContent = '✕'; del.title = 'Elimina';
+      let armed = false, timer = null;
+      del.onclick = async () => {
+        if (!armed) { armed = true; del.classList.add('arm'); del.textContent = 'elimina?'; timer = setTimeout(()=>{armed=false; del.classList.remove('arm'); del.textContent='✕';}, 3500); return; }
+        clearTimeout(timer);
+        try { await rpc('ve_delete_sale', { p_token: TOKEN, p_sale_id: r.id }); toast('Vendita eliminata'); reload(true); }
+        catch(e){ toast('Errore di rete, riprova'); }
+      };
+      tr.lastElementChild.appendChild(del);
+    }
+    tb.appendChild(tr);
+  });
+}
+
+/* ================= admin: form ================= */
+function fillAdminForm(){
+  const sel = $('#selCreator'); sel.replaceChildren();
+  BOOT.creators.filter(c => c.active).forEach(c => {
+    const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.emoji} ${cap(c.name)}`;
+    sel.appendChild(o);
+  });
+  $('#dlVend').innerHTML = (BOOT.venditori || []).map(v => `<option value="${esc(v)}">`).join('');
+  $('#dlProv').innerHTML = (BOOT.providers || []).map(v => `<option value="${esc(v)}">`).join('');
+  const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  $('#addForm').dataora.value = now.toISOString().slice(0,16);
+}
+
+$('#addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target); const btn = $('#addBtn'); btn.disabled = true;
+  try {
+    const res = await rpc('ve_add_sale', {
+      p_token: TOKEN,
+      p_creator_id: f.get('creator'),
+      p_venditore: f.get('venditore'),
+      p_sold_at: f.get('dataora') ? new Date(f.get('dataora')).toISOString() : new Date().toISOString(),
+      p_fan: f.get('fan') || '',
+      p_prezzo: parseFloat(f.get('prezzo')),
+      p_provider: f.get('provider'),
+      p_note: f.get('note') || '',
+      p_realizzato: !!f.get('realizzato')
+    });
+    if (res.error) { toast('Errore: ' + res.error); }
+    else {
+      toast('Vendita registrata ✓');
+      e.target.reset(); fillAdminForm();
+      await reload();
+    }
+  } catch(err){ toast('Errore di rete, riprova'); }
+  btn.disabled = false;
+});
+
+$('#creatorForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const res = await rpc('ve_add_creator', { p_token: TOKEN, p_name: f.get('cname'), p_emoji: f.get('cemoji') || '' });
+    if (res.error) return toast('Errore: ' + res.error);
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
+    fillAdminForm(); renderLinks(); render();
+    const link = location.origin + location.pathname + '?t=' + res.token;
+    $('#newCreatorOut').innerHTML = `Creata <b>${esc(res.name)}</b> — link personale: <code style="font-size:11px;">${link}</code>`;
+    toast('Creator creata ✓');
+    e.target.reset();
+  } catch(err){ toast('Errore di rete, riprova'); }
+});
+
+/* ================= admin: link creator ================= */
+async function renderLinks(){
+  const wrap = $('#linkList'); wrap.innerHTML = '<div class="empty">Carico i link…</div>';
+  try {
+    const list = await rpc('ve_creator_links', { p_token: TOKEN });
+    if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
+    wrap.replaceChildren();
+    list.forEach(c => {
+      const url = location.origin + location.pathname + '?t=' + c.token;
+      const row = document.createElement('div'); row.className = 'linkrow';
+      row.innerHTML = `<div class="who">${c.emoji} ${esc(cap(c.name))}</div><code>${url}</code>`;
+      const b = document.createElement('button'); b.className = 'copybtn'; b.textContent = 'Copia link';
+      b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = 'Copiato ✓'; setTimeout(()=>b.textContent='Copia link', 1800); } catch(e){ toast(url); } };
+      row.appendChild(b);
+      wrap.appendChild(row);
+    });
+  } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
+/* ================= util ================= */
+function niceCeil(v){ const p = Math.pow(10, Math.floor(Math.log10(v||1))); const n = v/p; const c = n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10; return c*p; }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.display = 'block'; const pad = 14; let x = e.clientX + pad, y = e.clientY + pad; const r = tip.getBoundingClientRect(); if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+let toastTimer = null;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400); }
+</script>
+</body>
+</html>
