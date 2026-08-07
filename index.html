@@ -825,6 +825,19 @@ async function renderProviders(){
         } catch(e){ toast('Errore di rete, riprova'); }
       };
       row.appendChild(b);
+      const bD = document.createElement('button'); bD.className = 'copybtn'; bD.textContent = 'Elimina';
+      bD.title = 'Rimuove il metodo dalla lista (solo se mai usato nello storico)';
+      bD.onclick = async () => {
+        if (!confirm(`Eliminare «${p.name}» dalla lista?`)) return;
+        try {
+          const res = await rpc('ve_delete_provider', { p_token: TOKEN || null, p_id: p.id });
+          if (res.error) return toast('Errore: ' + res.error);
+          if (!res.ok) return toast('Metodo non trovato');
+          toast('Metodo eliminato');
+          renderProviders(); refreshBoot();
+        } catch(e){ toast('Errore di rete, riprova'); }
+      };
+      row.appendChild(bD);
       wrap.appendChild(row);
     });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
