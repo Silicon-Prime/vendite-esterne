@@ -265,6 +265,7 @@
     <div class="card">
       <h3>Team</h3>
       <div class="sub">Account con email e password. Ogni membro ha un ruolo; i ruoli non-Admin hanno una carta venditore (identità e ambito «solo assegnate»).</div>
+      <div class="banner" id="teamTokenWarn" style="display:none;"><div>🔐</div><div><b>Stai usando il link agenzia.</b> Per creare account, resettare password o disattivare serve il <b>login</b>: apri il sito senza <code>?t=</code> e accedi con email e password.</div></div>
       <form id="teamForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
         <label class="f" style="flex:1; min-width:180px;">Email<input type="email" name="email" required></label>
         <label class="f" style="width:150px;">Password (min 8)<input type="text" name="password" required minlength="8" autocomplete="off"></label>
@@ -383,6 +384,11 @@ async function rpc(fn, params, isRetry) {
 }
 
 async function teamFn(action, payload){
+  // le operazioni sugli account passano dalla edge function, che
+  // autentica solo utenti loggati: il link ?t= non basta
+  if (!SESSION && action !== 'status' && action !== 'bootstrap_admin') {
+    return { error: 'per gestire gli account serve il login: apri il sito senza ?t= e accedi con email e password' };
+  }
   if (SESSION) await ensureFresh();
   const r = await fetch(FN_URL, {
     method: 'POST',
@@ -442,6 +448,7 @@ const seesAll = () => isMember();
     if (can('links_view')) { renderLinks(); renderSellerLinks(); }
     if (can('team_manage')) $('#sellerForm').style.display = 'flex';
     else { const t = $('#teamList').closest('.card'); if (t) t.style.display = 'none'; }
+    if (can('team_manage') && TOKEN && !SESSION) $('#teamTokenWarn').style.display = 'flex';
     if (can('team_manage') || can('roles_manage')) {
       if (!can('roles_manage')) $('#newRoleBtn').style.display = 'none';
       renderRoles().then(() => { if (can('team_manage')) renderTeam(); }); // i ruoli servono alle select della tabella team
