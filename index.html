@@ -117,6 +117,16 @@
   #tip { position:fixed; pointer-events:none; z-index:40; display:none; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:7px 11px; font-size:12px; color:var(--ink-2); box-shadow:0 4px 16px rgba(0,0,0,0.12); }
   #tip b { color:var(--ink-1); font-variant-numeric:tabular-nums; }
 
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; z-index:60; opacity:0; transition:opacity .18s ease; padding:20px; }
+  .modal-bg.show { opacity:1; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px 22px 20px; max-width:400px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.35); transform:translateY(12px) scale(.97); transition:transform .18s ease; text-align:center; }
+  .modal-bg.show .modal { transform:none; }
+  .modal .m-emoji { font-size:40px; line-height:1; margin-bottom:10px; }
+  .modal h3 { font-size:17px; font-weight:650; color:var(--ink-1); margin-bottom:8px; }
+  .modal p { font-size:13.5px; color:var(--ink-2); margin-bottom:6px; }
+  .modal .m-hint { font-size:12px; color:var(--ink-3); background:var(--wash); border-radius:10px; padding:9px 12px; margin:12px 0 16px; }
+  .modal .m-btns { display:flex; gap:10px; justify-content:center; }
+
   .gate { min-height:70vh; display:flex; align-items:center; justify-content:center; }
   .gate .card { max-width:420px; text-align:center; padding:34px 30px; }
   .gate h2 { font-size:18px; margin-bottom:8px; }
@@ -134,7 +144,7 @@
       --s1:#2a78d6; --seq-250:#86b6ef; --seq-350:#5598e7; --seq-450:#2a78d6; --seq-550:#1c5cab; --seq-650:#104281;
       --good:#0ca30c; --good-text:#006300; --bad:#d03b3b; --wash:rgba(42,120,214,0.10);
     }
-    .tabs, .theme-btn, .subbar, .banner, .del, #csvBtn, #printBtn, #tip, .toast, footer { display:none !important; }
+    .tabs, .theme-btn, .subbar, .banner, .del, #csvBtn, #printBtn, #tip, .toast, .modal-bg, footer { display:none !important; }
     body { background:#fff; }
     .shell { max-width:none; padding:0; }
     .card { border:1px solid #ddd; break-inside:avoid; }
@@ -745,11 +755,19 @@ function renderTable(rows){
       b.textContent = '○ conferma ricezione';
       b.title = 'Conferma di aver ricevuto il pagamento';
       b.onclick = async () => {
-        if (!confirm('Confermi di aver ricevuto il pagamento di questa vendita?\n\nAttenzione: la conferma non si può più togliere da sola. Per rimuoverla serve la revisione dell\'agenzia.')) return;
+        const ok = await veModal({
+          emoji: '💜',
+          title: 'Confermi la ricezione?',
+          html: `<p style="font-size:16px;"><b>${EUR(r.prezzo)}</b></p><p>${dateStr} · ${esc(r.provider)}${r.fan ? ' · ' + esc(r.fan) : ''}</p><p>Stai confermando di aver ricevuto questo pagamento.</p>`,
+          hint: 'La conferma è definitiva: per toglierla dovrai chiedere la revisione all\'agenzia.',
+          okLabel: 'Sì, confermo 💜',
+          cancelLabel: 'Non ancora'
+        });
+        if (!ok) return;
         try {
           const res = await rpc('ve_creator_confirm', { p_token: TOKEN, p_sale_id: r.id, p_code: codeParam() });
           if (res.error || !res.ok) return toast('Conferma non riuscita, riprova');
-          toast('Ricezione confermata 💜'); reload(true);
+          toast('Ricezione confermata, grazie! 💜'); reload(true);
         } catch(e){ toast('Errore di rete, riprova'); }
       };
       cc.appendChild(b);
@@ -1230,6 +1248,29 @@ function showTip(e, html){ tip.innerHTML = html; tip.style.display = 'block'; co
 function hideTip(){ tip.style.display = 'none'; }
 let toastTimer = null;
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* modal di conferma in stile app (i contenuti html vanno già escapati dal chiamante) */
+function veModal(o){
+  return new Promise(resolve => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal">
+      ${o.emoji ? `<div class="m-emoji">${o.emoji}</div>` : ''}
+      <h3>${o.title}</h3>
+      ${o.html || ''}
+      ${o.hint ? `<div class="m-hint">${o.hint}</div>` : ''}
+      <div class="m-btns">
+        <button class="copybtn" data-x="0">${o.cancelLabel || 'Annulla'}</button>
+        <button class="btn" data-x="1">${o.okLabel || 'Conferma'}</button>
+      </div>
+    </div>`;
+    const done = v => { bg.classList.remove('show'); setTimeout(() => bg.remove(), 200); resolve(v); };
+    bg.onclick = e => { if (e.target === bg) done(false); };
+    bg.querySelector('[data-x="0"]').onclick = () => done(false);
+    bg.querySelector('[data-x="1"]').onclick = () => done(true);
+    document.body.appendChild(bg);
+    requestAnimationFrame(() => bg.classList.add('show'));
+  });
+}
 </script>
 </body>
 </html>
