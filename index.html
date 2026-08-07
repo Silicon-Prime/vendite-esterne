@@ -149,6 +149,7 @@
       <button data-view="dash" class="active">Dashboard</button>
       <button data-view="add">＋ Nuova vendita</button>
       <button data-view="links">🔗 Link</button>
+      <button data-view="team">👥 Team</button>
     </nav>
     <button class="theme-btn" id="themeBtn">◐ Tema</button>
     <button class="theme-btn" id="logoutBtn" style="display:none;">Esci</button>
@@ -247,20 +248,42 @@
     <div class="banner"><div>🔑</div><div><b>Link personali.</b> Ogni creator vede <b>solo</b> le sue vendite dal suo link. Il link con cui hai aperto tu questa pagina è quello <b>agenzia</b>: non condividerlo mai con le creator.</div></div>
     <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
     <div class="card" style="margin-top:14px;">
-      <h3>Account del team</h3>
-      <div class="sub">Login con email e password per te e per i venditori. Creare un account «Venditore» crea (o riattiva) anche la sua scheda; disattivarlo spegne tutto in un colpo.</div>
+      <h3>Link dei venditori (alternativa senza login)</h3>
+      <div class="sub">Link diretto col token, per venditori che non usano l'account: ruolo Venditore, solo creator assegnate.</div>
+      <form id="sellerForm" style="display:none; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <label class="f" style="flex:1; min-width:200px;">Nome
+          <input type="text" name="sname" required placeholder="es. LUCA">
+        </label>
+        <button class="btn" type="submit">Crea venditore</button>
+      </form>
+      <div id="sellerLinkList"></div>
+    </div>
+  </section>
+
+  <!-- TEAM (gestionale persone) -->
+  <section class="view" id="view-team">
+    <div class="card">
+      <h3>Team</h3>
+      <div class="sub">Account con email e password. Ogni membro ha un ruolo; i ruoli non-Admin hanno una carta venditore (identità e ambito «solo assegnate»).</div>
       <form id="teamForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
         <label class="f" style="flex:1; min-width:180px;">Email<input type="email" name="email" required></label>
-        <label class="f" style="width:160px;">Password (min 8)<input type="text" name="password" required minlength="8" autocomplete="off"></label>
-        <label class="f" style="width:130px;">Ruolo<select name="role" id="teamRole"><option value="seller">Venditore</option><option value="admin">Admin</option></select></label>
-        <label class="f" style="width:150px;" id="teamNameLbl">Nome venditore<input type="text" name="seller_name" placeholder="es. LUCA"></label>
+        <label class="f" style="width:150px;">Password (min 8)<input type="text" name="password" required minlength="8" autocomplete="off"></label>
+        <label class="f" style="width:170px;">Ruolo<select name="role_id" id="teamRole"></select></label>
+        <label class="f" style="width:150px;" id="teamNameLbl">Nome (carta venditore)<input type="text" name="seller_name" placeholder="es. LUCA"></label>
         <button class="btn" type="submit">Crea account</button>
       </form>
       <div id="teamList"></div>
     </div>
     <div class="card" style="margin-top:14px;">
+      <h3>Ruoli e permessi</h3>
+      <div class="sub">Crea ruoli e definisci la matrice di permessi. Admin e Venditore sono di sistema; di Venditore puoi comunque modificare permessi e ambito.</div>
+      <div id="roleList" style="margin-bottom:10px;"></div>
+      <button class="copybtn" id="newRoleBtn">＋ Crea ruolo</button>
+      <div id="roleEditor" style="display:none; margin-top:14px; border-top:1px solid var(--grid); padding-top:14px;"></div>
+    </div>
+    <div class="card" style="margin-top:14px;">
       <h3>Creator assegnate ai venditori</h3>
-      <div class="sub">Ogni venditore vede e registra <b>solo</b> le vendite delle sue creator. Clicca le chip per assegnare o togliere; senza assegnazioni il venditore non vede nulla.</div>
+      <div class="sub">Con ambito «solo assegnate», un membro vede e registra <b>solo</b> le vendite delle sue creator. Clicca le chip per assegnare o togliere.</div>
       <div id="groupList"></div>
     </div>
     <div class="card" style="margin-top:14px;">
@@ -271,17 +294,6 @@
         <button class="btn" type="submit">Aggiungi</button>
       </form>
       <div id="provList"></div>
-    </div>
-    <div class="card" style="margin-top:14px;">
-      <h3>Link dei venditori (alternativa senza login)</h3>
-      <div class="sub">Come per le creator: link diretto col token, per venditori che non usano l'account. Vede tutto, inserisce a proprio nome, nessuna funzione admin.</div>
-      <form id="sellerForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
-        <label class="f" style="flex:1; min-width:200px;">Nome
-          <input type="text" name="sname" required placeholder="es. LUCA">
-        </label>
-        <button class="btn" type="submit">Crea venditore</button>
-      </form>
-      <div id="sellerLinkList"></div>
     </div>
   </section>
 
@@ -388,10 +400,10 @@ const dparts = d => {
 const wday = d => new Intl.DateTimeFormat('it-IT', { timeZone: TZ, weekday: 'short' }).format(d);
 
 /* ================= stato ================= */
-let BOOT = null, ROWS = [], MONTHS = [], monthIdx = -1, allMonths = false, creatorFilter = null;
-const isAdmin = () => BOOT && BOOT.role === 'admin';
-const isSeller = () => BOOT && BOOT.role === 'seller';
-const seesAll = () => isAdmin() || isSeller();
+let BOOT = null, ROWS = [], MONTHS = [], monthIdx = -1, allMonths = false, creatorFilter = null, ROLES = [];
+const isMember = () => BOOT && BOOT.role === 'member';
+const can = p => !!(BOOT && BOOT.perms && BOOT.perms[p]);
+const seesAll = () => isMember();
 
 /* ================= avvio ================= */
 (async function init(){
@@ -414,23 +426,38 @@ const seesAll = () => isAdmin() || isSeller();
   }
 
   if (SESSION) $('#logoutBtn').style.display = '';
-  $('#who').textContent = isAdmin() ? 'Vista agenzia · tutte le creator'
-    : isSeller() ? `Vista venditore · ${cap(BOOT.seller.name)}`
+  $('#who').textContent = isMember()
+    ? `${BOOT.role_name}${BOOT.seller ? ' · ' + cap(BOOT.seller.name) : ''}${BOOT.scope === 'all' ? ' · tutte le creator' : ''}`
     : `Pagina personale di ${cap(BOOT.creator.name)}`;
-  if (seesAll()) {
+  if (isMember()) {
     $('#tabs').style.display = 'flex';
-    fillAdminForm();
-    if (isAdmin()) { renderLinks(); renderSellerLinks(); renderProviders(); renderTeam(); renderGroups(); }
-    else {
-      document.querySelector('#tabs button[data-view="links"]').style.display = 'none';
-      $('#creatorForm').closest('.card').style.display = 'none';
-      if (!(BOOT.creators || []).some(c => c.active)) {
-        const b = $('#dashBanner');
-        b.style.display = 'flex';
-        b.innerHTML = (BOOT.creators || []).length
-          ? `<div>ℹ️</div><div><b>Le tue creator sono disattivate.</b> Contatta l'agenzia: al momento non puoi registrare nuove vendite.</div>`
-          : `<div>ℹ️</div><div><b>Nessuna creator assegnata.</b> Chiedi all'agenzia di assegnarti le tue creator: fino ad allora non vedrai vendite e non potrai registrarne.</div>`;
-      }
+    const tabBtn = v => document.querySelector(`#tabs button[data-view="${v}"]`);
+    tabBtn('add').style.display = can('sales_insert') ? '' : 'none';
+    tabBtn('links').style.display = can('links_view') ? '' : 'none';
+    const teamTab = can('team_manage') || can('roles_manage') || can('groups_manage') || can('providers_manage');
+    tabBtn('team').style.display = teamTab ? '' : 'none';
+    if (can('sales_insert')) fillAdminForm();
+    $('#creatorForm').closest('.card').style.display = can('creators_manage') ? '' : 'none';
+    if (!can('sales_export')) { $('#csvBtn').style.display = 'none'; $('#printBtn').style.display = 'none'; }
+    if (can('links_view')) { renderLinks(); renderSellerLinks(); }
+    if (can('team_manage')) $('#sellerForm').style.display = 'flex';
+    else { const t = $('#teamList').closest('.card'); if (t) t.style.display = 'none'; }
+    if (can('team_manage') || can('roles_manage')) {
+      if (!can('roles_manage')) $('#newRoleBtn').style.display = 'none';
+      renderRoles().then(() => { if (can('team_manage')) renderTeam(); }); // i ruoli servono alle select della tabella team
+    } else {
+      const c = $('#roleList').closest('.card'); if (c) c.style.display = 'none';
+    }
+    if (can('groups_manage')) renderGroups();
+    else { const g = $('#groupList').closest('.card'); if (g) g.style.display = 'none'; }
+    if (can('providers_manage')) renderProviders();
+    else { const p = $('#provList').closest('.card'); if (p) p.style.display = 'none'; }
+    if (BOOT.scope === 'assigned' && !(BOOT.creators || []).some(c => c.active)) {
+      const b = $('#dashBanner');
+      b.style.display = 'flex';
+      b.innerHTML = (BOOT.creators || []).length
+        ? `<div>ℹ️</div><div><b>Le tue creator sono disattivate.</b> Contatta l'agenzia: al momento non puoi registrare nuove vendite.</div>`
+        : `<div>ℹ️</div><div><b>Nessuna creator assegnata.</b> Chiedi all'agenzia di assegnarti le tue creator: fino ad allora non vedrai vendite e non potrai registrarne.</div>`;
     }
   } else {
     const b = $('#dashBanner');
@@ -482,7 +509,8 @@ $('#logoutBtn').onclick = logout;
 function cap(s){ return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
 
 async function reload(keepMonth){
-  const data = await rpc('ve_sales', { p_token: TOKEN });
+  if (isMember() && !can('sales_view')) { ROWS = []; MONTHS = [dparts(new Date()).ym]; monthIdx = 0; render(); return; }
+  const data = await rpc('ve_sales', { p_token: TOKEN || null });
   if (data.error) return gateFail('Accesso negato', 'Il link non è più valido.');
   ROWS = data.map(r => ({ ...r, d: new Date(r.sold_at), prezzo: +r.prezzo }));
   const prev = keepMonth && MONTHS[monthIdx];
@@ -606,11 +634,11 @@ function renderHBars(el, data){
 }
 
 function renderTable(rows){
-  const admin = isAdmin(), all = seesAll();
-  $('#regSub').textContent = (all ? 'Tutte le vendite · ' : 'Le tue vendite · ') + periodLabel();
+  const canV = can('sales_verify'), canD = can('sales_delete'), all = seesAll();
+  $('#regSub').textContent = (all ? 'Vendite del periodo · ' : 'Le tue vendite · ') + periodLabel();
   $('#reg thead').innerHTML = `<tr>
     ${all && !creatorFilter ? '<th>Creator</th>' : ''}
-    <th>Venditore</th><th>Data</th><th>Fan</th><th style="text-align:right;">Prezzo</th><th>Provider</th><th>Note</th><th>Realizzato</th>${admin ? '<th></th>' : ''}
+    <th>Venditore</th><th>Data</th><th>Fan</th><th style="text-align:right;">Prezzo</th><th>Provider</th><th>Note</th><th>Realizzato</th>${canD ? '<th></th>' : ''}
   </tr>`;
   const tb = $('#reg tbody'); tb.replaceChildren();
   const sorted = [...rows].sort((a,b) => b.d - a.d);
@@ -623,12 +651,12 @@ function renderTable(rows){
       ${all && !creatorFilter ? `<td>${esc(r.emoji)} ${esc(cap(r.creator))}</td>` : ''}
       <td${r.inserted_by ? ` title="Inserita da ${esc(r.inserted_by)}"` : ''}>${esc(r.venditore)}</td><td>${dateStr}</td><td>${esc(r.fan) || '—'}</td>
       <td class="num">${EUR(r.prezzo)}</td><td><span class="pill">${esc(r.provider)}</span></td>
-      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td>${admin ? '<td></td>' : ''}`;
-    const cell = tr.children[tr.children.length - (admin ? 2 : 1)];
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td>${canD ? '<td></td>' : ''}`;
+    const cell = tr.children[tr.children.length - (canD ? 2 : 1)];
     const chk = document.createElement('span');
-    chk.className = 'check' + (r.realizzato ? ' on' : '') + (admin ? '' : ' ro');
+    chk.className = 'check' + (r.realizzato ? ' on' : '') + (canV ? '' : ' ro');
     chk.textContent = r.realizzato ? '✓ realizzato' : (all ? '○ da spuntare' : '— in verifica');
-    if (admin) chk.onclick = async () => {
+    if (canV) chk.onclick = async () => {
       const nv = !r.realizzato;
       chk.classList.toggle('on', nv); chk.textContent = nv ? '✓ realizzato' : '○ da spuntare'; r.realizzato = nv;
       try {
@@ -643,7 +671,7 @@ function renderTable(rows){
       }
     };
     cell.appendChild(chk);
-    if (admin) {
+    if (canD) {
       const del = document.createElement('span'); del.className = 'del'; del.textContent = '✕'; del.title = 'Elimina';
       let armed = false, timer = null;
       del.onclick = async () => {
@@ -670,11 +698,12 @@ function fillAdminForm(){
     sel.appendChild(o);
   });
   const sv = $('#selVend'); sv.replaceChildren();
-  (isSeller() ? [BOOT.seller.name] : (BOOT.venditori || [])).forEach(n => {
+  const pick = can('sales_pick_seller');
+  (pick ? (BOOT.venditori || []) : (BOOT.seller ? [BOOT.seller.name] : [])).forEach(n => {
     const o = document.createElement('option'); o.value = n; o.textContent = cap(n);
     sv.appendChild(o);
   });
-  if (isSeller()) { sv.disabled = true; sv.style.opacity = '0.7'; sv.title = 'Le tue vendite vengono registrate a tuo nome'; }
+  if (!pick) { sv.disabled = true; sv.style.opacity = '0.7'; sv.title = 'Le tue vendite vengono registrate a tuo nome'; }
   const sp = $('#selProvider'); sp.replaceChildren();
   (BOOT.providers || []).forEach(p => {
     const o = document.createElement('option'); o.value = p; o.textContent = p;
@@ -682,7 +711,7 @@ function fillAdminForm(){
   });
   const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   $('#addForm').dataora.value = now.toISOString().slice(0,16);
-  if (isSeller()) $('#addForm').realizzato.closest('label').style.display = 'none';
+  $('#addForm').realizzato.closest('label').style.display = can('sales_verify') ? '' : 'none';
 }
 
 $('#addForm').addEventListener('submit', async e => {
@@ -849,17 +878,32 @@ async function renderGroups(){
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
 }
 
+const roleById = id => ROLES.find(r => r.id === id);
+const roleIsAdmin = r => r && r.is_system && r.name === 'Admin';
+
 async function renderTeam(){
   const wrap = $('#teamList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
   try {
     const list = await rpc('ve_team', { p_token: TOKEN || null });
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
-    if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun account. Il tuo si crea dal primo avvio (logout → «Primo avvio»), gli altri dal form qui sopra.</div>'; return; }
+    if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun account. Il tuo si crea dal primo avvio, gli altri dal form qui sopra.</div>'; return; }
     wrap.replaceChildren();
     list.forEach(u => {
       const row = document.createElement('div'); row.className = 'linkrow';
-      const label = u.role === 'admin' ? '👑 Admin' : `🧑‍💼 ${esc(cap(u.seller_name || ''))}`;
+      const label = u.seller_name ? `🧑‍💼 ${esc(cap(u.seller_name))}` : '👑';
       row.innerHTML = `<div class="who" style="${u.active ? '' : 'opacity:.5;'}">${label}</div><code>${esc(u.email)}${u.active ? '' : ' · disattivato'}</code>`;
+      const sel = document.createElement('select');
+      sel.style.cssText = 'font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--page);color:var(--ink-1);border:1px solid var(--border);';
+      ROLES.forEach(r => {
+        const o = document.createElement('option'); o.value = r.id; o.textContent = r.name;
+        if (r.id === u.role_id) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.onchange = async () => {
+        const res = await rpc('ve_set_member_role', { p_token: TOKEN || null, p_user_id: u.user_id, p_role_id: sel.value });
+        if (res.error) { toast('Errore: ' + res.error); sel.value = u.role_id; return; }
+        toast('Ruolo aggiornato ✓'); renderTeam(); renderRoles();
+      };
       const bR = document.createElement('button'); bR.className = 'copybtn'; bR.textContent = 'Reset password';
       bR.onclick = async () => {
         const np = prompt(`Nuova password per ${u.email} (min 8 caratteri):`);
@@ -875,31 +919,143 @@ async function renderTeam(){
         toast(u.active ? 'Account disattivato' : 'Account riattivato');
         renderTeam(); renderSellerLinks(); renderGroups(); refreshBoot();
       };
-      row.appendChild(bR); row.appendChild(bT);
+      row.appendChild(sel); row.appendChild(bR); row.appendChild(bT);
       wrap.appendChild(row);
     });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
 }
 
 $('#teamRole').addEventListener('change', e => {
-  $('#teamNameLbl').style.display = e.target.value === 'seller' ? '' : 'none';
+  $('#teamNameLbl').style.display = roleIsAdmin(roleById(e.target.value)) ? 'none' : '';
 });
 
 $('#teamForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const role = f.get('role');
+  const role = roleById(f.get('role_id'));
+  if (!role) return toast('Seleziona un ruolo');
+  if (!roleIsAdmin(role) && !(f.get('seller_name') || '').trim()) return toast('Serve il nome per la carta venditore');
   try {
     const res = await teamFn('create_member', {
       email: f.get('email'), password: f.get('password'),
-      role, seller_name: role === 'seller' ? f.get('seller_name') : null
+      role_id: role.id, seller_name: roleIsAdmin(role) ? null : f.get('seller_name')
     });
     if (res.error) return toast('Errore: ' + res.error);
     toast('Account creato ✓ — consegna le credenziali per canale privato');
-    e.target.reset(); $('#teamNameLbl').style.display = '';
-    renderTeam(); renderSellerLinks(); renderGroups(); refreshBoot();
+    e.target.reset();
+    renderTeam(); renderRoles(); renderSellerLinks(); renderGroups(); refreshBoot();
   } catch(err){ toast('Errore di rete, riprova'); }
 });
+
+/* ================= admin: ruoli e permessi ================= */
+const PERMS = [
+  ['sales_view', 'Vedere dashboard e registro'],
+  ['sales_export', 'Export CSV / stampa'],
+  ['audit_view', 'Vedere «Inserita da» (audit)'],
+  ['sales_insert', 'Inserire vendite'],
+  ['sales_pick_seller', 'Scegliere il venditore nel form'],
+  ['sales_verify', 'Spuntare «realizzato»'],
+  ['sales_delete', 'Cancellare vendite'],
+  ['creators_manage', 'Creare/riattivare creator'],
+  ['links_view', 'Vedere i link di creator e venditori'],
+  ['team_manage', 'Gestire gli account del team'],
+  ['roles_manage', 'Gestire i ruoli'],
+  ['groups_manage', 'Assegnare creator ai venditori'],
+  ['providers_manage', 'Gestire i metodi di pagamento'],
+];
+
+async function renderRoles(){
+  const wrap = $('#roleList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
+  try {
+    const list = await rpc('ve_roles', { p_token: TOKEN || null });
+    if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
+    ROLES = list;
+    const tr = $('#teamRole');
+    if (tr) {
+      const cur = tr.value;
+      tr.replaceChildren();
+      ROLES.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; tr.appendChild(o); });
+      const vend = ROLES.find(r => r.is_system && r.name === 'Venditore');
+      tr.value = (cur && roleById(cur)) ? cur : (vend ? vend.id : (ROLES[0] || {}).id || '');
+      $('#teamNameLbl').style.display = roleIsAdmin(roleById(tr.value)) ? 'none' : '';
+    }
+    wrap.replaceChildren();
+    list.forEach(r => {
+      const row = document.createElement('div'); row.className = 'linkrow';
+      row.innerHTML = `<div class="who">${esc(r.name)}${r.is_system ? ' <span class="pill">sistema</span>' : ''}</div><code>${esc(r.description || '—')} · ${r.scope === 'all' ? 'tutte le creator' : 'solo assegnate'} · ${r.users} utenti</code>`;
+      if (can('roles_manage') && !roleIsAdmin(r)) {
+        const bE = document.createElement('button'); bE.className = 'copybtn'; bE.textContent = 'Modifica';
+        bE.onclick = () => openRoleEditor(r);
+        row.appendChild(bE);
+        if (!r.is_system) {
+          const bD = document.createElement('button'); bD.className = 'copybtn'; bD.textContent = 'Elimina';
+          bD.onclick = async () => {
+            if (!confirm(`Eliminare il ruolo «${r.name}»?`)) return;
+            const res = await rpc('ve_delete_role', { p_token: TOKEN || null, p_id: r.id });
+            if (res.error) return toast('Errore: ' + res.error);
+            toast('Ruolo eliminato'); renderRoles();
+          };
+          row.appendChild(bD);
+        }
+      }
+      wrap.appendChild(row);
+    });
+  } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
+function openRoleEditor(r){
+  const ed = $('#roleEditor'); ed.style.display = '';
+  const p = (r && r.perms) || {};
+  ed.innerHTML = `
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px;">
+      <label class="f" style="flex:1; min-width:180px;">Nome ruolo
+        <input type="text" id="reName" value="${esc(r ? r.name : '')}" ${r && r.is_system ? 'disabled' : ''} placeholder="es. Manager">
+      </label>
+      <label class="f" style="flex:2; min-width:220px;">Descrizione
+        <input type="text" id="reDesc" value="${esc(r ? r.description : '')}" placeholder="a cosa serve questo ruolo">
+      </label>
+    </div>
+    <div style="margin-bottom:10px;"><b style="font-size:13px;">Ambito dati</b><div style="display:flex; gap:16px; margin-top:6px; font-size:13px;">
+      <label style="display:flex; align-items:center; gap:6px;"><input type="radio" name="reScope" value="all" ${(!r || r.scope === 'all') ? 'checked' : ''}> Tutte le creator</label>
+      <label style="display:flex; align-items:center; gap:6px;"><input type="radio" name="reScope" value="assigned" ${r && r.scope === 'assigned' ? 'checked' : ''}> Solo assegnate</label>
+    </div></div>
+    <div style="margin-bottom:12px;"><b style="font-size:13px;">Permessi funzione</b>
+      <div id="rePerms" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:8px; margin-top:8px; font-size:13px;"></div>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn" id="reSave">Salva ruolo</button>
+      <button class="copybtn" id="reCancel">Annulla</button>
+    </div>`;
+  const grid = ed.querySelector('#rePerms');
+  PERMS.forEach(([key, label]) => {
+    const l = document.createElement('label');
+    l.style.cssText = 'display:flex; align-items:center; gap:7px; cursor:pointer;';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.perm = key; c.checked = !!p[key];
+    l.appendChild(c); l.appendChild(document.createTextNode(label));
+    grid.appendChild(l);
+  });
+  ed.querySelector('#reCancel').onclick = () => { ed.style.display = 'none'; ed.innerHTML = ''; };
+  ed.querySelector('#reSave').onclick = async () => {
+    const perms = {};
+    grid.querySelectorAll('input[data-perm]').forEach(c => { if (c.checked) perms[c.dataset.perm] = true; });
+    try {
+      const res = await rpc('ve_save_role', {
+        p_token: TOKEN || null,
+        p_id: r ? r.id : null,
+        p_name: ed.querySelector('#reName').value,
+        p_description: ed.querySelector('#reDesc').value,
+        p_scope: ed.querySelector('input[name="reScope"]:checked').value,
+        p_perms: perms
+      });
+      if (res.error) return toast('Errore: ' + res.error);
+      toast('Ruolo salvato ✓');
+      ed.style.display = 'none'; ed.innerHTML = '';
+      renderRoles().then(() => { if (can('team_manage')) renderTeam(); });
+    } catch(e){ toast('Errore di rete, riprova'); }
+  };
+}
+
+$('#newRoleBtn').onclick = () => { if (can('roles_manage')) openRoleEditor(null); };
 
 /* ================= export CSV e stampa ================= */
 $('#csvBtn').onclick = () => {
