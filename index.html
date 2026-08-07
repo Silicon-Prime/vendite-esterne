@@ -316,6 +316,15 @@
     </form>
     <div class="hint" style="margin-top:12px;">Sei una creator? Apri la dashboard dal tuo link personale.</div>
   </div>
+  <div class="card" id="codeCard" style="display:none; text-align:center; max-width:380px; width:100%;">
+    <h2 style="font-size:18px; margin-bottom:4px;">Codice di accesso</h2>
+    <p style="color:var(--ink-2); font-size:13px; margin-bottom:14px;">Per aprire la tua pagina inserisci il codice a 6 cifre che ti ha dato l'agenzia.</p>
+    <form id="codeForm" style="display:flex; flex-direction:column; gap:10px;">
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="••••••" style="text-align:center; font-size:22px; letter-spacing:8px;">
+      <button class="btn" type="submit">Entra</button>
+      <div class="hint" id="codeErr" style="color:var(--bad); display:none;"></div>
+    </form>
+  </div>
   <div class="card" id="setupCard" style="display:none; text-align:left; max-width:380px; width:100%;">
     <h2 style="font-size:18px; margin-bottom:4px;">Primo avvio — account admin</h2>
     <p style="color:var(--ink-2); font-size:13px; margin-bottom:14px;">Per autorizzare la creazione serve il token agenzia (la parte dopo <code>?t=</code> del link amministrativo).</p>
@@ -337,6 +346,8 @@
 const SUPA = 'https://mnlkiqkywvlgcbbkhdsy.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubGtpcWt5d3ZsZ2NiYmtoZHN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3MjE0NzgsImV4cCI6MjEwMDI5NzQ3OH0.0p7YsIo0M9xEW_jiHLpwOc0VISptFj_SVkhaokncx-8';
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
+let CODE = sessionStorage.getItem('ve_code') || '';
+const codeParam = () => (TOKEN && CODE) ? CODE : null;
 
 const $ = s => document.querySelector(s);
 const EUR = n => '€ ' + (+n).toLocaleString('it-IT', {minimumFractionDigits: (n % 1 ? 2 : 0), maximumFractionDigits: 2});
@@ -424,11 +435,16 @@ const seesAll = () => isMember();
   const hadSession = !TOKEN && !!SESSION;
   if (!TOKEN && !SESSION) return showLogin();
   try {
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null, p_code: codeParam() });
   } catch (e) {
     return gateFail('Errore di connessione', 'Non riesco a raggiungere il database. Riprova tra qualche istante.');
   }
   if (!BOOT.role) {
+    if (BOOT.code_required) {
+      const wrong = !!CODE;
+      if (wrong) { sessionStorage.removeItem('ve_code'); CODE = ''; }
+      return showCodeGate(wrong ? 'Codice errato, riprova.' : null);
+    }
     if (hadSession) { saveSession(null); return showLogin('Sessione scaduta o account disattivato: accedi di nuovo.'); }
     return gateFail('Link non valido', 'Questo link non è attivo. Chiedi al team il tuo link personale aggiornato.');
   }
@@ -478,7 +494,23 @@ const seesAll = () => isMember();
   $('#app').style.display = 'block';
 })();
 
-function gateFail(t, m){ $('#loginCard').style.display='none'; $('#setupCard').style.display='none'; $('#gateCard').style.display=''; $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; $('#gate').style.display=''; $('#app').style.display='none'; }
+function gateFail(t, m){ $('#loginCard').style.display='none'; $('#setupCard').style.display='none'; $('#codeCard').style.display='none'; $('#gateCard').style.display=''; $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; $('#gate').style.display=''; $('#app').style.display='none'; }
+
+function showCodeGate(msg){
+  $('#app').style.display = 'none'; $('#gate').style.display = '';
+  $('#gateCard').style.display = 'none'; $('#loginCard').style.display = 'none'; $('#setupCard').style.display = 'none';
+  $('#codeCard').style.display = '';
+  if (msg) { const e = $('#codeErr'); e.textContent = msg; e.style.display = ''; }
+  $('#codeForm').code.focus();
+}
+
+$('#codeForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = (new FormData(e.target).get('code') || '').trim();
+  if (!v) return;
+  sessionStorage.setItem('ve_code', v);
+  location.reload();
+});
 
 async function showLogin(msg){
   $('#app').style.display = 'none'; $('#gate').style.display = '';
@@ -519,7 +551,7 @@ function cap(s){ return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
 
 async function reload(keepMonth){
   if (isMember() && !can('sales_view')) { ROWS = []; MONTHS = [dparts(new Date()).ym]; monthIdx = 0; render(); return; }
-  const data = await rpc('ve_sales', { p_token: TOKEN || null });
+  const data = await rpc('ve_sales', { p_token: TOKEN || null, p_code: codeParam() });
   if (data.error) return gateFail('Accesso negato', 'Il link non è più valido.');
   ROWS = data.map(r => ({ ...r, d: new Date(r.sold_at), prezzo: +r.prezzo }));
   const prev = keepMonth && MONTHS[monthIdx];
@@ -706,7 +738,7 @@ function renderTable(rows){
       b.onclick = async () => {
         if (!confirm('Confermi di aver ricevuto il pagamento di questa vendita?\n\nAttenzione: la conferma non si può più togliere da sola. Per rimuoverla serve la revisione dell\'agenzia.')) return;
         try {
-          const res = await rpc('ve_creator_confirm', { p_token: TOKEN, p_sale_id: r.id });
+          const res = await rpc('ve_creator_confirm', { p_token: TOKEN, p_sale_id: r.id, p_code: codeParam() });
           if (res.error || !res.ok) return toast('Conferma non riuscita, riprova');
           toast('Ricezione confermata 💜'); reload(true);
         } catch(e){ toast('Errore di rete, riprova'); }
@@ -818,7 +850,27 @@ async function renderLinks(){
     const list = await rpc('ve_creator_links', { p_token: TOKEN });
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
     wrap.replaceChildren();
-    list.forEach(c => wrap.appendChild(linkRow(`${esc(c.emoji)} ${esc(cap(c.name))}`, tokenUrl(c.token))));
+    list.forEach(c => {
+      const row = linkRow(`${esc(c.emoji)} ${esc(cap(c.name))}`, tokenUrl(c.token));
+      const pill = document.createElement('span'); pill.className = 'pill';
+      pill.textContent = 'codice: ' + c.access_code;
+      pill.title = 'Codice di accesso: consegnalo insieme al link, meglio su un canale separato';
+      row.insertBefore(pill, row.lastElementChild);
+      if (can('creators_manage')) {
+        const b = document.createElement('button'); b.className = 'copybtn'; b.textContent = 'Nuovo codice';
+        b.onclick = async () => {
+          if (!confirm(`Rigenerare il codice di ${cap(c.name)}? Il vecchio smette subito di funzionare.`)) return;
+          try {
+            const res = await rpc('ve_reset_creator_code', { p_token: TOKEN || null, p_creator_id: c.id });
+            if (res.error || !res.ok) return toast('Errore: ' + (res.error || 'creator non trovata'));
+            toast('Nuovo codice: ' + res.code);
+            renderLinks();
+          } catch(e){ toast('Errore di rete, riprova'); }
+        };
+        row.appendChild(b);
+      }
+      wrap.appendChild(row);
+    });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
 }
 
@@ -849,7 +901,7 @@ $('#sellerForm').addEventListener('submit', async e => {
 
 /* ================= admin: team e metodi di pagamento ================= */
 async function refreshBoot(){
-  BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
+  BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null, p_code: codeParam() });
   fillAdminForm();
 }
 
