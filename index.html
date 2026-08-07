@@ -645,7 +645,7 @@ function renderTable(rows){
   $('#regSub').textContent = (all ? 'Vendite del periodo · ' : 'Le tue vendite · ') + periodLabel();
   $('#reg thead').innerHTML = `<tr>
     ${all && !creatorFilter ? '<th>Creator</th>' : ''}
-    <th>Venditore</th><th>Data</th><th>Fan</th><th style="text-align:right;">Prezzo</th><th>Provider</th><th>Note</th><th>Realizzato</th>${canD ? '<th></th>' : ''}
+    <th>Venditore</th><th>Data</th><th>Fan</th><th style="text-align:right;">Prezzo</th><th>Provider</th><th>Note</th><th>Realizzato</th><th>Conferma creator</th>${canD ? '<th></th>' : ''}
   </tr>`;
   const tb = $('#reg tbody'); tb.replaceChildren();
   const sorted = [...rows].sort((a,b) => b.d - a.d);
@@ -658,8 +658,8 @@ function renderTable(rows){
       ${all && !creatorFilter ? `<td>${esc(r.emoji)} ${esc(cap(r.creator))}</td>` : ''}
       <td${r.inserted_by ? ` title="Inserita da ${esc(r.inserted_by)}"` : ''}>${esc(r.venditore)}</td><td>${dateStr}</td><td>${esc(r.fan) || '—'}</td>
       <td class="num">${EUR(r.prezzo)}</td><td><span class="pill">${esc(r.provider)}</span></td>
-      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td>${canD ? '<td></td>' : ''}`;
-    const cell = tr.children[tr.children.length - (canD ? 2 : 1)];
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(r.note) || '—'}</td><td></td><td></td>${canD ? '<td></td>' : ''}`;
+    const cell = tr.children[tr.children.length - (canD ? 3 : 2)];
     const chk = document.createElement('span');
     chk.className = 'check' + (r.realizzato ? ' on' : '') + (canV ? '' : ' ro');
     chk.textContent = r.realizzato ? '✓ realizzato' : (all ? '○ da spuntare' : '— in verifica');
@@ -678,6 +678,44 @@ function renderTable(rows){
       }
     };
     cell.appendChild(chk);
+    const cc = tr.children[tr.children.length - (canD ? 2 : 1)];
+    if (r.creator_confirmed_at) {
+      const b = document.createElement('span'); b.className = 'check on ro';
+      b.textContent = '💜 confermata';
+      b.title = 'La creator ha confermato la ricezione del pagamento';
+      cc.appendChild(b);
+      if (canV) {
+        const rx = document.createElement('span'); rx.className = 'del'; rx.textContent = '↺';
+        rx.title = 'Revisione: rimuovi la conferma della creator';
+        rx.onclick = async () => {
+          if (!confirm('Rimuovere la conferma della creator? È un intervento di revisione.')) return;
+          try {
+            const res = await rpc('ve_clear_creator_confirm', { p_token: TOKEN || null, p_sale_id: r.id });
+            if (res.error) return toast('Errore: ' + res.error);
+            toast('Conferma rimossa (revisione)'); reload(true);
+          } catch(e){ toast('Errore di rete, riprova'); }
+        };
+        cc.appendChild(rx);
+      }
+    } else if (!all) {
+      const b = document.createElement('span'); b.className = 'check'; b.style.cursor = 'pointer';
+      b.textContent = '○ conferma ricezione';
+      b.title = 'Conferma di aver ricevuto il pagamento';
+      b.onclick = async () => {
+        if (!confirm('Confermi di aver ricevuto il pagamento di questa vendita?\n\nAttenzione: la conferma non si può più togliere da sola. Per rimuoverla serve la revisione dell\'agenzia.')) return;
+        try {
+          const res = await rpc('ve_creator_confirm', { p_token: TOKEN, p_sale_id: r.id });
+          if (res.error || !res.ok) return toast('Conferma non riuscita, riprova');
+          toast('Ricezione confermata 💜'); reload(true);
+        } catch(e){ toast('Errore di rete, riprova'); }
+      };
+      cc.appendChild(b);
+    } else {
+      const b = document.createElement('span'); b.className = 'check ro'; b.style.opacity = '.55';
+      b.textContent = '— in attesa';
+      b.title = 'La creator non ha ancora confermato la ricezione';
+      cc.appendChild(b);
+    }
     if (canD) {
       const del = document.createElement('span'); del.className = 'del'; del.textContent = '✕'; del.title = 'Elimina';
       let armed = false, timer = null;
@@ -1089,13 +1127,13 @@ $('#csvBtn').onclick = () => {
   const fd = new Intl.DateTimeFormat('it-IT', { timeZone: TZ, day:'2-digit', month:'2-digit', year:'numeric' });
   const ft = new Intl.DateTimeFormat('it-IT', { timeZone: TZ, hour:'2-digit', minute:'2-digit' });
   const eur = n => n.toFixed(2).replace('.', ',');
-  const lines = [['Data','Ora','Creator','Venditore','Fan','Prezzo','Provider','Note','Realizzato','Inserita da'].join(';')];
+  const lines = [['Data','Ora','Creator','Venditore','Fan','Prezzo','Provider','Note','Realizzato','Conferma creator','Inserita da'].join(';')];
   let tot = 0;
   rows.forEach(r => {
     tot += r.prezzo;
-    lines.push([fd.format(r.d), ft.format(r.d), cap(r.creator), r.venditore, r.fan, eur(r.prezzo), r.provider, r.note, r.realizzato ? 'SI' : 'NO', r.inserted_by || ''].map(q).join(';'));
+    lines.push([fd.format(r.d), ft.format(r.d), cap(r.creator), r.venditore, r.fan, eur(r.prezzo), r.provider, r.note, r.realizzato ? 'SI' : 'NO', r.creator_confirmed_at ? 'SI' : 'NO', r.inserted_by || ''].map(q).join(';'));
   });
-  lines.push(['Totale','','','','', eur(tot), '', '', '', ''].join(';'));
+  lines.push(['Totale','','','','', eur(tot), '', '', '', '', ''].join(';'));
   let suffix = '';
   if (creatorFilter) suffix = '_' + ((BOOT.creators.find(c => c.id === creatorFilter) || {}).name || '').toLowerCase().replace(/\s+/g, '-');
   else if (BOOT.role === 'creator') suffix = '_' + BOOT.creator.name.toLowerCase().replace(/\s+/g, '-');
