@@ -151,6 +151,7 @@
       <button data-view="links">🔗 Link</button>
     </nav>
     <button class="theme-btn" id="themeBtn">◐ Tema</button>
+    <button class="theme-btn" id="logoutBtn" style="display:none;">Esci</button>
   </header>
 
   <div class="subbar" id="subbar">
@@ -199,8 +200,7 @@
       <div class="sub">La vendita entra subito nel database e nelle viste delle creator</div>
       <form id="addForm" class="formgrid">
         <label class="f">Venditore
-          <input type="text" name="venditore" list="dlVend" required placeholder="Chi ha chiuso la vendita">
-          <datalist id="dlVend"></datalist>
+          <select name="venditore" required id="selVend"></select>
         </label>
         <label class="f">Data e ora
           <input type="datetime-local" name="dataora" required>
@@ -215,8 +215,7 @@
           <input type="number" name="prezzo" min="0.01" step="0.01" required placeholder="150">
         </label>
         <label class="f">Provider di pagamento
-          <input type="text" name="provider" list="dlProv" required placeholder="es. IBAN CREATOR">
-          <datalist id="dlProv"></datalist>
+          <select name="provider" required id="selProvider"></select>
         </label>
         <label class="f full">Note
           <input type="text" name="note" placeholder="es. pack custom, videocall, contabilizzata il…">
@@ -248,8 +247,29 @@
     <div class="banner"><div>🔑</div><div><b>Link personali.</b> Ogni creator vede <b>solo</b> le sue vendite dal suo link. Il link con cui hai aperto tu questa pagina è quello <b>agenzia</b>: non condividerlo mai con le creator.</div></div>
     <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
     <div class="card" style="margin-top:14px;">
-      <h3>Link dei venditori</h3>
-      <div class="sub">Ogni venditore inserisce le vendite dal suo link personale: vede tutto, ma non può verificare, cancellare né gestire creator. Il link agenzia non va più condiviso.</div>
+      <h3>Account del team</h3>
+      <div class="sub">Login con email e password per te e per i venditori. Creare un account «Venditore» crea (o riattiva) anche la sua scheda; disattivarlo spegne tutto in un colpo.</div>
+      <form id="teamForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <label class="f" style="flex:1; min-width:180px;">Email<input type="email" name="email" required></label>
+        <label class="f" style="width:160px;">Password (min 8)<input type="text" name="password" required minlength="8" autocomplete="off"></label>
+        <label class="f" style="width:130px;">Ruolo<select name="role" id="teamRole"><option value="seller">Venditore</option><option value="admin">Admin</option></select></label>
+        <label class="f" style="width:150px;" id="teamNameLbl">Nome venditore<input type="text" name="seller_name" placeholder="es. LUCA"></label>
+        <button class="btn" type="submit">Crea account</button>
+      </form>
+      <div id="teamList"></div>
+    </div>
+    <div class="card" style="margin-top:14px;">
+      <h3>Metodi di pagamento</h3>
+      <div class="sub">Lista chiusa: nel form vendita si sceglie solo tra i metodi attivi. Qui aggiungi o disattivi.</div>
+      <form id="provForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <label class="f" style="flex:1; min-width:200px;">Nome<input type="text" name="pname" required placeholder="es. IBAN CREATOR"></label>
+        <button class="btn" type="submit">Aggiungi</button>
+      </form>
+      <div id="provList"></div>
+    </div>
+    <div class="card" style="margin-top:14px;">
+      <h3>Link dei venditori (alternativa senza login)</h3>
+      <div class="sub">Come per le creator: link diretto col token, per venditori che non usano l'account. Vede tutto, inserisce a proprio nome, nessuna funzione admin.</div>
       <form id="sellerForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
         <label class="f" style="flex:1; min-width:200px;">Nome
           <input type="text" name="sname" required placeholder="es. LUCA">
@@ -264,7 +284,29 @@
 </div>
 
 <div class="gate" id="gate">
-  <div class="card"><div class="spin" id="gateSpin"></div><h2 id="gateTitle">Caricamento…</h2><p id="gateMsg">Sto aprendo la dashboard.</p></div>
+  <div class="card" id="gateCard"><div class="spin" id="gateSpin"></div><h2 id="gateTitle">Caricamento…</h2><p id="gateMsg">Sto aprendo la dashboard.</p></div>
+  <div class="card" id="loginCard" style="display:none; text-align:left; max-width:380px; width:100%;">
+    <h2 style="font-size:18px; margin-bottom:4px;">Accesso team</h2>
+    <p style="color:var(--ink-2); font-size:13px; margin-bottom:14px;">Admin e venditori entrano con email e password.</p>
+    <form id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
+      <label class="f">Email<input type="email" name="email" required autocomplete="username"></label>
+      <label class="f">Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn" type="submit" id="loginBtn">Accedi</button>
+      <div class="hint" id="loginErr" style="color:var(--bad); display:none;"></div>
+    </form>
+    <div class="hint" style="margin-top:12px;">Sei una creator? Apri la dashboard dal tuo link personale.</div>
+  </div>
+  <div class="card" id="setupCard" style="display:none; text-align:left; max-width:380px; width:100%;">
+    <h2 style="font-size:18px; margin-bottom:4px;">Primo avvio — account admin</h2>
+    <p style="color:var(--ink-2); font-size:13px; margin-bottom:14px;">Per autorizzare la creazione serve il token agenzia (la parte dopo <code>?t=</code> del link amministrativo).</p>
+    <form id="setupForm" style="display:flex; flex-direction:column; gap:10px;">
+      <label class="f">Token agenzia<input type="password" name="admin_token" required autocomplete="off"></label>
+      <label class="f">Email<input type="email" name="email" required autocomplete="username"></label>
+      <label class="f">Password (min 8 caratteri)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn" type="submit" id="setupBtn">Crea account admin</button>
+      <div class="hint" id="setupErr" style="color:var(--bad); display:none;"></div>
+    </form>
+  </div>
 </div>
 
 <div id="tip"></div>
@@ -282,14 +324,55 @@ const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','
 const MESI_S = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const TZ = 'Europe/Rome';
 
-async function rpc(fn, params) {
+/* ================= sessione team (Supabase Auth, senza SDK) ================= */
+const FN_URL = SUPA + '/functions/v1/team-admin';
+const SKEY = 've_session';
+let SESSION = null;
+function loadSession(){ try { SESSION = JSON.parse(localStorage.getItem(SKEY)) || null; } catch(e){ SESSION = null; } }
+function saveSession(s){ SESSION = s; if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); }
+async function authPost(path, body){
+  const r = await fetch(`${SUPA}/auth/v1/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'apikey': ANON }, body: JSON.stringify(body) });
+  return { ok: r.ok, data: await r.json().catch(() => ({})) };
+}
+async function login(email, password){
+  const { ok, data } = await authPost('token?grant_type=password', { email, password });
+  if (!ok) {
+    const m = data.error_description || data.msg || '';
+    return /invalid login/i.test(m) ? 'Email o password errate.' : (m || 'Accesso non riuscito, riprova.');
+  }
+  saveSession({ access_token: data.access_token, refresh_token: data.refresh_token, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+  return null;
+}
+async function refreshSession(){
+  if (!SESSION || !SESSION.refresh_token) return false;
+  const { ok, data } = await authPost('token?grant_type=refresh_token', { refresh_token: SESSION.refresh_token });
+  if (!ok) { saveSession(null); return false; }
+  saveSession({ access_token: data.access_token, refresh_token: data.refresh_token, expires_at: Date.now() + (data.expires_in || 3600) * 1000 });
+  return true;
+}
+async function ensureFresh(){ if (SESSION && Date.now() > SESSION.expires_at - 60000) await refreshSession(); }
+function logout(){ saveSession(null); location.href = location.pathname; }
+
+async function rpc(fn, params, isRetry) {
+  if (SESSION) await ensureFresh();
   const r = await fetch(`${SUPA}/rest/v1/rpc/${fn}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'apikey': ANON, 'authorization': 'Bearer ' + ANON },
+    headers: { 'content-type': 'application/json', 'apikey': ANON, 'authorization': 'Bearer ' + (SESSION ? SESSION.access_token : ANON) },
     body: JSON.stringify(params)
   });
+  if (r.status === 401 && SESSION && !isRetry && await refreshSession()) return rpc(fn, params, true);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
+}
+
+async function teamFn(action, payload){
+  if (SESSION) await ensureFresh();
+  const r = await fetch(FN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'apikey': ANON, 'authorization': 'Bearer ' + (SESSION ? SESSION.access_token : ANON) },
+    body: JSON.stringify({ action, ...payload })
+  });
+  return r.json().catch(() => ({ error: 'risposta non valida' }));
 }
 
 /* date helpers (Europe/Rome) */
@@ -311,21 +394,28 @@ const seesAll = () => isAdmin() || isSeller();
   else if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
   else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
 
-  if (!TOKEN) return gateFail('Link mancante', 'Apri la dashboard con il tuo link personale (chiedi al team se non lo hai).');
+  loadSession();
+  if (TOKEN) SESSION = null; // il link ?t= vince: la pagina va in modalità token (la sessione salvata resta intatta)
+  const hadSession = !TOKEN && !!SESSION;
+  if (!TOKEN && !SESSION) return showLogin();
   try {
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
   } catch (e) {
     return gateFail('Errore di connessione', 'Non riesco a raggiungere il database. Riprova tra qualche istante.');
   }
-  if (!BOOT.role) return gateFail('Link non valido', 'Questo link non è attivo. Chiedi al team il tuo link personale aggiornato.');
+  if (!BOOT.role) {
+    if (hadSession) { saveSession(null); return showLogin('Sessione scaduta o account disattivato: accedi di nuovo.'); }
+    return gateFail('Link non valido', 'Questo link non è attivo. Chiedi al team il tuo link personale aggiornato.');
+  }
 
+  if (SESSION) $('#logoutBtn').style.display = '';
   $('#who').textContent = isAdmin() ? 'Vista agenzia · tutte le creator'
     : isSeller() ? `Vista venditore · ${cap(BOOT.seller.name)}`
     : `Pagina personale di ${cap(BOOT.creator.name)}`;
   if (seesAll()) {
     $('#tabs').style.display = 'flex';
     fillAdminForm();
-    if (isAdmin()) { renderLinks(); renderSellerLinks(); }
+    if (isAdmin()) { renderLinks(); renderSellerLinks(); renderProviders(); renderTeam(); }
     else {
       document.querySelector('#tabs button[data-view="links"]').style.display = 'none';
       $('#creatorForm').closest('.card').style.display = 'none';
@@ -340,7 +430,43 @@ const seesAll = () => isAdmin() || isSeller();
   $('#app').style.display = 'block';
 })();
 
-function gateFail(t, m){ $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; $('#gate').style.display=''; $('#app').style.display='none'; }
+function gateFail(t, m){ $('#loginCard').style.display='none'; $('#setupCard').style.display='none'; $('#gateCard').style.display=''; $('#gateSpin').style.display='none'; $('#gateTitle').textContent=t; $('#gateMsg').textContent=m; $('#gate').style.display=''; $('#app').style.display='none'; }
+
+async function showLogin(msg){
+  $('#app').style.display = 'none'; $('#gate').style.display = '';
+  let st;
+  try { st = await teamFn('status', {}); } catch(e){ st = null; }
+  if (!st || st.error || typeof st.bootstrapped === 'undefined') {
+    return gateFail('Errore di connessione', 'Non riesco a raggiungere il server. Riprova tra qualche istante.');
+  }
+  $('#gateCard').style.display = 'none';
+  if (!st.bootstrapped) { $('#setupCard').style.display = ''; $('#loginCard').style.display = 'none'; return; }
+  $('#loginCard').style.display = ''; $('#setupCard').style.display = 'none';
+  if (msg) { const e = $('#loginErr'); e.textContent = msg; e.style.display = ''; }
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target); const btn = $('#loginBtn'); btn.disabled = true;
+  const err = await login(f.get('email'), f.get('password'));
+  if (err) { const el = $('#loginErr'); el.textContent = err; el.style.display = ''; btn.disabled = false; return; }
+  location.reload();
+});
+
+$('#setupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target); const btn = $('#setupBtn'); btn.disabled = true;
+  const show = m => { const el = $('#setupErr'); el.textContent = m; el.style.display = ''; btn.disabled = false; };
+  try {
+    const res = await teamFn('bootstrap_admin', { admin_token: f.get('admin_token'), email: f.get('email'), password: f.get('password') });
+    if (res.error) return show('Errore: ' + res.error);
+    const err = await login(f.get('email'), f.get('password'));
+    if (err) return show(err);
+    location.reload();
+  } catch(e2){ show('Errore di rete, riprova.'); }
+});
+
+$('#logoutBtn').onclick = logout;
 function cap(s){ return s ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
 
 async function reload(keepMonth){
@@ -531,16 +657,20 @@ function fillAdminForm(){
     const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.emoji} ${cap(c.name)}`;
     sel.appendChild(o);
   });
-  $('#dlVend').innerHTML = (BOOT.venditori || []).map(v => `<option value="${esc(v)}">`).join('');
-  $('#dlProv').innerHTML = (BOOT.providers || []).map(v => `<option value="${esc(v)}">`).join('');
+  const sv = $('#selVend'); sv.replaceChildren();
+  (isSeller() ? [BOOT.seller.name] : (BOOT.venditori || [])).forEach(n => {
+    const o = document.createElement('option'); o.value = n; o.textContent = cap(n);
+    sv.appendChild(o);
+  });
+  if (isSeller()) { sv.disabled = true; sv.style.opacity = '0.7'; sv.title = 'Le tue vendite vengono registrate a tuo nome'; }
+  const sp = $('#selProvider'); sp.replaceChildren();
+  (BOOT.providers || []).forEach(p => {
+    const o = document.createElement('option'); o.value = p; o.textContent = p;
+    sp.appendChild(o);
+  });
   const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   $('#addForm').dataora.value = now.toISOString().slice(0,16);
-  if (isSeller()) {
-    const v = $('#addForm').venditore;
-    v.value = cap(BOOT.seller.name); v.readOnly = true; v.style.opacity = '0.7';
-    v.title = 'Le tue vendite vengono registrate a tuo nome';
-    $('#addForm').realizzato.closest('label').style.display = 'none';
-  }
+  if (isSeller()) $('#addForm').realizzato.closest('label').style.display = 'none';
 }
 
 $('#addForm').addEventListener('submit', async e => {
@@ -626,6 +756,99 @@ $('#sellerForm').addEventListener('submit', async e => {
     renderSellerLinks();
     BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
     fillAdminForm();
+  } catch(err){ toast('Errore di rete, riprova'); }
+});
+
+/* ================= admin: team e metodi di pagamento ================= */
+async function refreshBoot(){
+  BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
+  fillAdminForm();
+}
+
+async function renderProviders(){
+  const wrap = $('#provList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
+  try {
+    const list = await rpc('ve_providers', { p_token: TOKEN || null });
+    if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
+    wrap.replaceChildren();
+    list.forEach(p => {
+      const row = document.createElement('div'); row.className = 'linkrow';
+      row.innerHTML = `<div class="who" style="${p.active ? '' : 'opacity:.5;text-decoration:line-through;'}">${esc(p.name)}</div><code>${p.active ? 'attivo' : 'disattivato'}</code>`;
+      const b = document.createElement('button'); b.className = 'copybtn';
+      b.textContent = p.active ? 'Disattiva' : 'Riattiva';
+      b.onclick = async () => {
+        try {
+          const res = await rpc('ve_set_provider_active', { p_token: TOKEN || null, p_id: p.id, p_active: !p.active });
+          if (res.error) return toast('Errore: ' + res.error);
+          renderProviders(); refreshBoot();
+        } catch(e){ toast('Errore di rete, riprova'); }
+      };
+      row.appendChild(b);
+      wrap.appendChild(row);
+    });
+  } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
+$('#provForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const res = await rpc('ve_add_provider', { p_token: TOKEN || null, p_name: f.get('pname') });
+    if (res.error) return toast('Errore: ' + res.error);
+    toast(`Metodo ${res.name} aggiunto ✓`);
+    e.target.reset(); renderProviders(); refreshBoot();
+  } catch(err){ toast('Errore di rete, riprova'); }
+});
+
+async function renderTeam(){
+  const wrap = $('#teamList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
+  try {
+    const list = await rpc('ve_team', { p_token: TOKEN || null });
+    if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
+    if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun account. Il tuo si crea dal primo avvio (logout → «Primo avvio»), gli altri dal form qui sopra.</div>'; return; }
+    wrap.replaceChildren();
+    list.forEach(u => {
+      const row = document.createElement('div'); row.className = 'linkrow';
+      const label = u.role === 'admin' ? '👑 Admin' : `🧑‍💼 ${esc(cap(u.seller_name || ''))}`;
+      row.innerHTML = `<div class="who" style="${u.active ? '' : 'opacity:.5;'}">${label}</div><code>${esc(u.email)}${u.active ? '' : ' · disattivato'}</code>`;
+      const bR = document.createElement('button'); bR.className = 'copybtn'; bR.textContent = 'Reset password';
+      bR.onclick = async () => {
+        const np = prompt(`Nuova password per ${u.email} (min 8 caratteri):`);
+        if (!np) return;
+        const res = await teamFn('reset_password', { user_id: u.user_id, new_password: np });
+        toast(res.error ? 'Errore: ' + res.error : 'Password aggiornata ✓');
+      };
+      const bT = document.createElement('button'); bT.className = 'copybtn';
+      bT.textContent = u.active ? 'Disattiva' : 'Riattiva';
+      bT.onclick = async () => {
+        const res = await teamFn('set_member_active', { user_id: u.user_id, active: !u.active });
+        if (res.error) return toast('Errore: ' + res.error);
+        toast(u.active ? 'Account disattivato' : 'Account riattivato');
+        renderTeam(); renderSellerLinks(); refreshBoot();
+      };
+      row.appendChild(bR); row.appendChild(bT);
+      wrap.appendChild(row);
+    });
+  } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
+$('#teamRole').addEventListener('change', e => {
+  $('#teamNameLbl').style.display = e.target.value === 'seller' ? '' : 'none';
+});
+
+$('#teamForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const role = f.get('role');
+  try {
+    const res = await teamFn('create_member', {
+      email: f.get('email'), password: f.get('password'),
+      role, seller_name: role === 'seller' ? f.get('seller_name') : null
+    });
+    if (res.error) return toast('Errore: ' + res.error);
+    toast('Account creato ✓ — consegna le credenziali per canale privato');
+    e.target.reset(); $('#teamNameLbl').style.display = '';
+    renderTeam(); renderSellerLinks(); refreshBoot();
   } catch(err){ toast('Errore di rete, riprova'); }
 });
 
