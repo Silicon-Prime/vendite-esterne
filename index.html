@@ -259,6 +259,11 @@
       <div id="teamList"></div>
     </div>
     <div class="card" style="margin-top:14px;">
+      <h3>Creator assegnate ai venditori</h3>
+      <div class="sub">Ogni venditore vede e registra <b>solo</b> le vendite delle sue creator. Clicca le chip per assegnare o togliere; senza assegnazioni il venditore non vede nulla.</div>
+      <div id="groupList"></div>
+    </div>
+    <div class="card" style="margin-top:14px;">
       <h3>Metodi di pagamento</h3>
       <div class="sub">Lista chiusa: nel form vendita si sceglie solo tra i metodi attivi. Qui aggiungi o disattivi.</div>
       <form id="provForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
@@ -415,10 +420,17 @@ const seesAll = () => isAdmin() || isSeller();
   if (seesAll()) {
     $('#tabs').style.display = 'flex';
     fillAdminForm();
-    if (isAdmin()) { renderLinks(); renderSellerLinks(); renderProviders(); renderTeam(); }
+    if (isAdmin()) { renderLinks(); renderSellerLinks(); renderProviders(); renderTeam(); renderGroups(); }
     else {
       document.querySelector('#tabs button[data-view="links"]').style.display = 'none';
       $('#creatorForm').closest('.card').style.display = 'none';
+      if (!(BOOT.creators || []).some(c => c.active)) {
+        const b = $('#dashBanner');
+        b.style.display = 'flex';
+        b.innerHTML = (BOOT.creators || []).length
+          ? `<div>ℹ️</div><div><b>Le tue creator sono disattivate.</b> Contatta l'agenzia: al momento non puoi registrare nuove vendite.</div>`
+          : `<div>ℹ️</div><div><b>Nessuna creator assegnata.</b> Chiedi all'agenzia di assegnarti le tue creator: fino ad allora non vedrai vendite e non potrai registrarne.</div>`;
+      }
     }
   } else {
     const b = $('#dashBanner');
@@ -704,8 +716,8 @@ $('#creatorForm').addEventListener('submit', async e => {
   try {
     const res = await rpc('ve_add_creator', { p_token: TOKEN, p_name: f.get('cname'), p_emoji: f.get('cemoji') || '' });
     if (res.error) return toast('Errore: ' + res.error);
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
-    fillAdminForm(); renderLinks(); render();
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
+    fillAdminForm(); renderLinks(); renderGroups(); render();
     const link = location.origin + location.pathname + '?t=' + res.token;
     $('#newCreatorOut').innerHTML = `Creata <b>${esc(res.name)}</b> — link personale: <code style="font-size:11px;">${link}</code>`;
     toast('Creator creata ✓');
@@ -753,8 +765,8 @@ $('#sellerForm').addEventListener('submit', async e => {
     if (res.error) return toast('Errore: ' + res.error);
     toast(`Venditore ${res.name} creato ✓`);
     e.target.reset();
-    renderSellerLinks();
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN });
+    renderSellerLinks(); renderGroups();
+    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
     fillAdminForm();
   } catch(err){ toast('Errore di rete, riprova'); }
 });
@@ -800,6 +812,43 @@ $('#provForm').addEventListener('submit', async e => {
   } catch(err){ toast('Errore di rete, riprova'); }
 });
 
+let groupSeq = 0;
+async function renderGroups(){
+  const seq = ++groupSeq;
+  const wrap = $('#groupList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
+  try {
+    const list = await rpc('ve_seller_creators', { p_token: TOKEN || null });
+    if (seq !== groupSeq) return; // è partito un refresh più recente: non sovrascrivere
+    if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
+    if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun venditore attivo: crea prima gli account qui sopra.</div>'; return; }
+    const activeCreators = (BOOT.creators || []).filter(c => c.active);
+    wrap.replaceChildren();
+    list.forEach(s => {
+      const row = document.createElement('div'); row.className = 'linkrow'; row.style.alignItems = 'flex-start';
+      row.innerHTML = `<div class="who" style="padding-top:4px;">🧑‍💼 ${esc(cap(s.name))}</div>`;
+      const chips = document.createElement('div'); chips.className = 'fchips'; chips.style.flex = '1';
+      if (!activeCreators.length) chips.innerHTML = '<span class="hint">Nessuna creator attiva.</span>';
+      activeCreators.forEach(c => {
+        const on = s.creator_ids.includes(c.id);
+        const b = document.createElement('button'); b.className = 'fchip' + (on ? ' on' : '');
+        b.textContent = `${c.emoji} ${cap(c.name)}`;
+        b.title = on ? 'Clicca per togliere' : 'Clicca per assegnare';
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const res = await rpc('ve_assign_creator', { p_token: TOKEN || null, p_seller_id: s.seller_id, p_creator_id: c.id, p_assigned: !on });
+            if (res.error) { toast('Errore: ' + res.error); b.disabled = false; return; }
+            renderGroups();
+          } catch(e){ toast('Errore di rete, riprova'); b.disabled = false; }
+        };
+        chips.appendChild(b);
+      });
+      row.appendChild(chips);
+      wrap.appendChild(row);
+    });
+  } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
 async function renderTeam(){
   const wrap = $('#teamList'); wrap.innerHTML = '<div class="empty">Carico…</div>';
   try {
@@ -824,7 +873,7 @@ async function renderTeam(){
         const res = await teamFn('set_member_active', { user_id: u.user_id, active: !u.active });
         if (res.error) return toast('Errore: ' + res.error);
         toast(u.active ? 'Account disattivato' : 'Account riattivato');
-        renderTeam(); renderSellerLinks(); refreshBoot();
+        renderTeam(); renderSellerLinks(); renderGroups(); refreshBoot();
       };
       row.appendChild(bR); row.appendChild(bT);
       wrap.appendChild(row);
@@ -848,7 +897,7 @@ $('#teamForm').addEventListener('submit', async e => {
     if (res.error) return toast('Errore: ' + res.error);
     toast('Account creato ✓ — consegna le credenziali per canale privato');
     e.target.reset(); $('#teamNameLbl').style.display = '';
-    renderTeam(); renderSellerLinks(); refreshBoot();
+    renderTeam(); renderSellerLinks(); renderGroups(); refreshBoot();
   } catch(err){ toast('Errore di rete, riprova'); }
 });
 
