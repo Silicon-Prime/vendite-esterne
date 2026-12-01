@@ -304,11 +304,12 @@
     </div>
     <div class="card adminOnly" style="margin-bottom:14px; display:none;">
       <h3>Gruppi</h3>
-      <div class="sub">Raggruppa creator e venditori (es. Gruppo A, Gruppo B). Il gruppo si assegna dalla tendina accanto a ogni nome qui sotto; in dashboard puoi filtrare per gruppo.</div>
+      <div class="sub">Le creator prendono il gruppo da Infloww; ai venditori lo assegni dalla tendina accanto al nome. In dashboard puoi filtrare per gruppo.</div>
       <form id="groupForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
         <label class="f" style="flex:1; min-width:200px;">Nome gruppo<input type="text" name="gname" required placeholder="es. Gruppo A"></label>
         <button class="btn" type="submit">Crea gruppo</button>
       </form>
+      <div class="banner" id="inflowwStatus" style="margin:4px 0 12px;"></div>
       <div id="groupsAdmin"></div>
     </div>
     <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
@@ -1095,15 +1096,55 @@ function groupSelect(cur, onPick){
   };
   return s;
 }
+function inflowwControl(item){
+  // creator collegata: il gruppo arriva da Infloww (sola lettura) · non collegata: scelta manuale del collegamento
+  if (item.infloww_creator_id) {
+    const ic = (INFLOWW.infloww || []).find(x => x.id === item.infloww_creator_id);
+    const p = document.createElement('span'); p.className = 'pill'; p.style.cursor = 'pointer';
+    p.textContent = '🔗 ' + (validGroup(item.group_id) ? groupName(item.group_id) : 'Infloww · senza tag');
+    p.title = `Gruppo da Infloww${ic ? ' (' + (ic.nick_name || ic.name) + ')' : ''}: si cambia su Infloww. Clicca per scollegare.`;
+    p.onclick = async () => {
+      const ok = await veModal({ emoji: '🔗', title: `Scollegare ${esc(cap(item.name))} da Infloww?`,
+        html: '<p>Il gruppo smette di seguire Infloww e potrai sceglierlo a mano. La sync oraria non la ricollega da sola se il nome è diverso.</p>',
+        okLabel: 'Scollega' });
+      if (!ok) return;
+      const res = await rpc('ve_set_infloww_link', { p_token: TOKEN || null, p_creator_id: item.id, p_infloww_id: null });
+      if (res.error) return toast('Errore: ' + res.error);
+      toast('Scollegata da Infloww'); refreshAll();
+    };
+    return p;
+  }
+  const s = document.createElement('select'); s.className = 'minisel'; s.title = 'Collega a una creator di Infloww: il gruppo arriverà da lì';
+  s.appendChild(new Option('Collega a Infloww…', ''));
+  (INFLOWW.infloww || []).filter(x => !x.linked_to).forEach(x =>
+    s.appendChild(new Option(`${x.name || x.nick_name}${x.tag ? ' · ' + x.tag : ''}`, x.id)));
+  s.onchange = async () => {
+    if (!s.value) return;
+    s.disabled = true;
+    const res = await rpc('ve_set_infloww_link', { p_token: TOKEN || null, p_creator_id: item.id, p_infloww_id: s.value });
+    if (res.error) { toast('Errore: ' + res.error); s.value = ''; s.disabled = false; return; }
+    toast('Collegata a Infloww ✓'); refreshAll();
+  };
+  return s;
+}
+
 function adminRowControls(row, kind, item){
   const label = kind === 'creator' ? 'la creator' : 'il venditore';
+  const after = row.querySelector('code').nextSibling;
+  if (kind === 'creator') {
+    row.insertBefore(inflowwControl(item), after);
+    if (item.infloww_creator_id) { addEditDelete(row, kind, item, label); return; }
+  }
   row.insertBefore(groupSelect(item.group_id, async gid => {
     try {
       const res = await rpc('ve_set_group', { p_token: TOKEN || null, p_kind: kind, p_id: item.id, p_group_id: gid });
       if (res.error) { toast('Errore: ' + res.error); return false; }
       toast(gid ? `Spostato in «${groupName(gid)}» ✓` : 'Rimosso dal gruppo'); return true;
     } catch(e){ toast('Errore di rete, riprova'); return false; }
-  }), row.querySelector('code').nextSibling);
+  }), after);
+  addEditDelete(row, kind, item, label);
+}
+function addEditDelete(row, kind, item, label){
   const bE = document.createElement('button'); bE.className = 'copybtn'; bE.textContent = '✏️'; bE.title = 'Modifica nome ed emoji';
   bE.onclick = async () => {
     const v = await askNameEmoji(kind === 'creator' ? 'Modifica creator' : 'Modifica venditore', item);
@@ -1142,7 +1183,7 @@ function groupHead(wrap, name){
 async function renderLinks(){
   const wrap = $('#linkList'); wrap.innerHTML = '<div class="empty">Carico i link…</div>';
   try {
-    const list = await rpc('ve_creator_links', { p_token: TOKEN });
+    const [list] = await Promise.all([rpc('ve_creator_links', { p_token: TOKEN }), isAdmin() ? loadInfloww() : null]);
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
     wrap.replaceChildren();
     const buckets = byGroup(list, c => c.group_id);
@@ -1198,6 +1239,40 @@ function fillGroupSelects(){
   });
 }
 
+let INFLOWW = {};
+async function loadInfloww(){
+  try { const r = await rpc('ve_infloww_status', { p_token: TOKEN || null }); INFLOWW = r && !r.error ? r : {}; }
+  catch(e){ INFLOWW = {}; }
+  renderInflowwStatus();
+}
+function renderInflowwStatus(){
+  const el = $('#inflowwStatus'); if (!el) return;
+  const ls = INFLOWW.last_sync;
+  const when = ls && ls.at ? new Intl.DateTimeFormat('it-IT', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(ls.at)) : null;
+  const unl = (ls && ls.unlinked) || [];
+  el.innerHTML = `<div>🔄</div><div style="flex:1;"><b>Gruppi delle creator da Infloww.</b> ${when ? 'Ultima sincronizzazione: ' + esc(when) + '.' : 'Nessuna sincronizzazione ancora eseguita.'}
+    Le creator collegate (🔗) prendono il gruppo dal loro tag Infloww; si sincronizza da solo ogni ora.
+    ${unl.length ? `<br>Non collegate: <b>${unl.map(n => esc(cap(n))).join(', ')}</b> — collegale dalla tendina «Collega a Infloww…» qui sotto.` : ''}</div>`;
+  const b = document.createElement('button'); b.className = 'copybtn'; b.textContent = 'Sincronizza ora';
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Sincronizzo…';
+    try {
+      if (SESSION) await ensureFresh();
+      const r = await fetch(SUPA + '/functions/v1/infloww-groups-sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + (SESSION ? SESSION.access_token : ANON) },
+        body: JSON.stringify({ token: TOKEN || null })
+      });
+      const res = await r.json().catch(() => ({ error: 'risposta non valida' }));
+      if (res.error) toast('Sync non riuscita: ' + res.error);
+      else toast(`Sincronizzato ✓ ${res.new_links} nuovi collegamenti · ${res.moved} spostamenti`);
+      await refreshAll();
+    } catch(e){ toast('Errore di rete, riprova'); }
+    b.disabled = false; b.textContent = 'Sincronizza ora';
+  };
+  el.appendChild(b);
+}
+
 function renderGroupsAdmin(){
   const wrap = $('#groupsAdmin'); if (!wrap) return;
   wrap.replaceChildren();
@@ -1208,7 +1283,8 @@ function renderGroupsAdmin(){
     const nc = (BOOT.creators || []).filter(c => c.active && c.group_id === g.id).length;
     const ns = sellers.filter(s => s.group_id === g.id).length;
     const row = document.createElement('div'); row.className = 'linkrow';
-    row.innerHTML = `<div class="who">${esc(g.name)}</div><code>${nc} creator · ${ns} venditori</code>`;
+    row.innerHTML = `<div class="who">${esc(g.name)}${g.infloww ? ' <span class="pill">Infloww</span>' : ''}</div><code>${nc} creator · ${ns} venditori</code>`;
+    if (g.infloww) { row.title = 'Gruppo creato da un tag Infloww: si rinomina o elimina su Infloww'; wrap.appendChild(row); return; }
     const bR = document.createElement('button'); bR.className = 'copybtn'; bR.textContent = 'Rinomina';
     bR.onclick = async () => {
       const name = await askText({ title: 'Rinomina gruppo', label: 'Nome del gruppo', value: g.name });
