@@ -127,6 +127,20 @@
   .modal .m-hint { font-size:12px; color:var(--ink-3); background:var(--wash); border-radius:10px; padding:9px 12px; margin:12px 0 16px; }
   .modal .m-btns { display:flex; gap:10px; justify-content:center; }
 
+  .modal.form { text-align:left; max-width:520px; }
+  .modal.form .formgrid { margin:14px 0 18px; }
+  .modal.form .m-btns { justify-content:flex-end; }
+
+  .req { font-size:11px; font-weight:500; color:var(--ink-3); }
+  .req.err { color:var(--bad); font-weight:600; }
+  .f.bad select, .f.bad input { border-color:var(--bad); }
+  .edit { cursor:pointer; color:var(--ink-3); font-size:12.5px; padding:2px 5px; border-radius:6px; margin-right:4px; }
+  .edit:hover { background:var(--wash); color:var(--ink-1); }
+  .grouphead { font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-3); margin:16px 0 2px; padding-bottom:4px; border-bottom:1px solid var(--baseline); }
+  .grouphead:first-child { margin-top:4px; }
+  .minisel { font:inherit; font-size:12px; padding:4px 8px; border-radius:8px; background:var(--page); color:var(--ink-1); border:1px solid var(--border); max-width:150px; }
+  .fchips .flabel { font-size:11.5px; color:var(--ink-3); align-self:center; margin-right:2px; }
+
   .gate { min-height:70vh; display:flex; align-items:center; justify-content:center; }
   .gate .card { max-width:420px; text-align:center; padding:34px 30px; }
   .gate h2 { font-size:18px; margin-bottom:8px; }
@@ -144,7 +158,7 @@
       --s1:#2a78d6; --seq-250:#86b6ef; --seq-350:#5598e7; --seq-450:#2a78d6; --seq-550:#1c5cab; --seq-650:#104281;
       --good:#0ca30c; --good-text:#006300; --bad:#d03b3b; --wash:rgba(42,120,214,0.10);
     }
-    .tabs, .theme-btn, .subbar, .banner, .del, #csvBtn, #printBtn, #tip, .toast, .modal-bg, footer { display:none !important; }
+    .tabs, .theme-btn, .subbar, .banner, .del, .edit, #csvBtn, #printBtn, #tip, .toast, .modal-bg, footer { display:none !important; }
     body { background:#fff; }
     .shell { max-width:none; padding:0; }
     .card { border:1px solid #ddd; break-inside:avoid; }
@@ -177,7 +191,10 @@
       <button id="mNext">›</button>
     </div>
     <button class="ghost-btn" id="mAll">Tutti i mesi</button>
-    <div class="fchips" id="creatorChips" style="margin-left:auto;"></div>
+    <div style="margin-left:auto; display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+      <div class="fchips" id="groupChips" style="display:none;"></div>
+      <div class="fchips" id="creatorChips"></div>
+    </div>
   </div>
 
   <!-- DASHBOARD -->
@@ -214,24 +231,28 @@
     <div class="card" style="margin-bottom:14px;">
       <h3>Registra una vendita esterna</h3>
       <div class="sub">La vendita entra subito nel database e nelle viste delle creator</div>
-      <form id="addForm" class="formgrid">
-        <label class="f">Venditore
-          <select name="venditore" required id="selVend"></select>
+      <form id="addForm" class="formgrid" novalidate>
+        <label class="f" data-req="venditore">Venditore *
+          <select name="venditore" id="selVend"></select>
+          <span class="req">*campo obbligatorio</span>
         </label>
         <label class="f">Data e ora
           <input type="datetime-local" name="dataora" required>
         </label>
-        <label class="f">Creator
-          <select name="creator" required id="selCreator"></select>
+        <label class="f" data-req="creator">Creator *
+          <select name="creator" id="selCreator"></select>
+          <span class="req">*campo obbligatorio</span>
         </label>
         <label class="f">@ Fan
           <input type="text" name="fan" placeholder="@username o nome fan (facoltativo)">
         </label>
-        <label class="f">Prezzo (€)
-          <input type="number" name="prezzo" min="0.01" step="0.01" required placeholder="150">
+        <label class="f" data-req="prezzo">Prezzo (€) *
+          <input type="number" name="prezzo" min="0.01" step="0.01" placeholder="150">
+          <span class="req">*campo obbligatorio</span>
         </label>
-        <label class="f">Provider di pagamento
-          <select name="provider" required id="selProvider"></select>
+        <label class="f" data-req="provider">Provider di pagamento *
+          <select name="provider" id="selProvider"></select>
+          <span class="req">*campo obbligatorio</span>
         </label>
         <label class="f full">Note
           <input type="text" name="note" placeholder="es. pack custom, videocall, contabilizzata il…">
@@ -245,22 +266,51 @@
     <div class="card">
       <h3>Nuova creator</h3>
       <div class="sub">Crea la scheda e ottieni subito il suo link personale</div>
-      <form id="creatorForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+      <form id="creatorForm" class="creatorForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
         <label class="f" style="flex:1; min-width:200px;">Nome
           <input type="text" name="cname" required placeholder="es. LUNA BUFO">
         </label>
         <label class="f" style="width:90px;">Emoji
           <input type="text" name="cemoji" placeholder="💜" maxlength="4">
         </label>
+        <label class="f adminOnly" style="width:170px; display:none;">Gruppo
+          <select name="cgroup" class="groupSel"></select>
+        </label>
         <button class="btn" type="submit">Crea</button>
       </form>
-      <div class="hint" id="newCreatorOut"></div>
+      <div class="hint newCreatorOut"></div>
     </div>
   </section>
 
   <!-- LINK (admin) -->
   <section class="view" id="view-links">
     <div class="banner"><div>🔑</div><div><b>Link personali.</b> Ogni creator vede <b>solo</b> le sue vendite dal suo link. Il link con cui hai aperto tu questa pagina è quello <b>agenzia</b>: non condividerlo mai con le creator.</div></div>
+    <div class="card adminOnly" style="margin-bottom:14px; display:none;">
+      <h3>Nuova creator</h3>
+      <div class="sub">Crea la scheda e ottieni subito il suo link personale</div>
+      <form class="creatorForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+        <label class="f" style="flex:1; min-width:200px;">Nome
+          <input type="text" name="cname" required placeholder="es. LUNA BUFO">
+        </label>
+        <label class="f" style="width:90px;">Emoji
+          <input type="text" name="cemoji" placeholder="💜" maxlength="4">
+        </label>
+        <label class="f" style="width:170px;">Gruppo
+          <select name="cgroup" class="groupSel"></select>
+        </label>
+        <button class="btn" type="submit">Crea</button>
+      </form>
+      <div class="hint newCreatorOut"></div>
+    </div>
+    <div class="card adminOnly" style="margin-bottom:14px; display:none;">
+      <h3>Gruppi</h3>
+      <div class="sub">Raggruppa creator e venditori (es. Gruppo A, Gruppo B). Il gruppo si assegna dalla tendina accanto a ogni nome qui sotto; in dashboard puoi filtrare per gruppo.</div>
+      <form id="groupForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <label class="f" style="flex:1; min-width:200px;">Nome gruppo<input type="text" name="gname" required placeholder="es. Gruppo A"></label>
+        <button class="btn" type="submit">Crea gruppo</button>
+      </form>
+      <div id="groupsAdmin"></div>
+    </div>
     <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
     <div class="card" style="margin-top:14px;">
       <h3>Link dei venditori (alternativa senza login)</h3>
@@ -432,10 +482,36 @@ const dparts = d => {
 const wday = d => new Intl.DateTimeFormat('it-IT', { timeZone: TZ, weekday: 'short' }).format(d);
 
 /* ================= stato ================= */
-let BOOT = null, ROWS = [], MONTHS = [], monthIdx = -1, allMonths = false, creatorFilter = null, ROLES = [];
+let BOOT = null, ROWS = [], MONTHS = [], monthIdx = -1, allMonths = false, creatorFilter = null, groupFilter = null, ROLES = [];
 const isMember = () => BOOT && BOOT.role === 'member';
 const can = p => !!(BOOT && BOOT.perms && BOOT.perms[p]);
 const seesAll = () => isMember();
+const isAdmin = () => isMember() && !!BOOT.is_admin; // ruolo di sistema Admin (o link agenzia)
+
+/* ================= gruppi ================= */
+const NOGROUP = '__none';
+const groupsList = () => (BOOT && BOOT.groups) || [];
+const validGroup = id => (id && groupsList().some(g => g.id === id)) ? id : null;
+const groupName = id => (groupsList().find(g => g.id === id) || {}).name || 'Senza gruppo';
+const creatorGroup = id => validGroup(((BOOT.creators || []).find(c => c.id === id) || {}).group_id);
+// raggruppa una lista: gruppi in ordine alfabetico, «Senza gruppo» in fondo
+function byGroup(items, gidOf){
+  const out = groupsList()
+    .map(g => ({ id: g.id, name: g.name, items: items.filter(x => validGroup(gidOf(x)) === g.id) }))
+    .filter(b => b.items.length);
+  const none = items.filter(x => !validGroup(gidOf(x)));
+  if (none.length) out.push({ id: null, name: 'Senza gruppo', items: none });
+  return out;
+}
+// riempie una select con optgroup per gruppo (senza optgroup se non esistono gruppi)
+function fillGroupedSelect(sel, buckets, toOpt){
+  const plain = buckets.length <= 1 && !(buckets[0] && buckets[0].id);
+  buckets.forEach(b => {
+    const parent = plain ? sel : Object.assign(document.createElement('optgroup'), { label: b.name });
+    b.items.forEach(x => { const [value, text] = toOpt(x); parent.appendChild(new Option(text, value)); });
+    if (!plain) sel.appendChild(parent);
+  });
+}
 
 /* ================= avvio ================= */
 (async function init(){
@@ -475,6 +551,10 @@ const seesAll = () => isMember();
     tabBtn('team').style.display = teamTab ? '' : 'none';
     if (can('sales_insert')) fillAdminForm();
     $('#creatorForm').closest('.card').style.display = can('creators_manage') ? '' : 'none';
+    if (isAdmin()) {
+      document.querySelectorAll('.adminOnly').forEach(el => { el.style.display = ''; });
+      fillGroupSelects(); renderGroupsAdmin();
+    }
     if (!can('sales_export')) { $('#csvBtn').style.display = 'none'; $('#printBtn').style.display = 'none'; }
     if (can('links_view')) { renderLinks(); renderSellerLinks(); }
     if (can('team_manage')) $('#sellerForm').style.display = 'flex';
@@ -578,6 +658,10 @@ async function reload(keepMonth){
 function currentRows(){
   let rows = ROWS;
   if (!allMonths) { const ym = MONTHS[monthIdx]; rows = rows.filter(r => dparts(r.d).ym === ym); }
+  if (seesAll() && groupFilter) {
+    const want = groupFilter === NOGROUP ? null : groupFilter;
+    rows = rows.filter(r => creatorGroup(r.creator_id) === want);
+  }
   if (seesAll() && creatorFilter) rows = rows.filter(r => r.creator_id === creatorFilter);
   return rows;
 }
@@ -608,14 +692,31 @@ function render(){
   $('#mAll').textContent = allMonths ? '◂ Torna al mese' : 'Tutti i mesi';
 
   if (seesAll()) {
+    const buckets = byGroup(BOOT.creators.filter(c => c.active), c => c.group_id);
+    const hasGroups = buckets.some(b => b.id);
+    if (!hasGroups) groupFilter = null;
+    if (groupFilter && !buckets.some(b => (b.id || NOGROUP) === groupFilter)) groupFilter = null;
+    const gchips = $('#groupChips'); gchips.replaceChildren();
+    gchips.style.display = hasGroups ? 'flex' : 'none';
+    if (hasGroups) {
+      const lab = document.createElement('span'); lab.className = 'flabel'; lab.textContent = 'Gruppo'; gchips.appendChild(lab);
+      const mkG = (label, id) => {
+        const c = document.createElement('button'); c.className = 'fchip' + (groupFilter === id ? ' on' : '');
+        c.textContent = label; c.onclick = () => { groupFilter = id; creatorFilter = null; render(); };
+        gchips.appendChild(c);
+      };
+      mkG('Tutti', null);
+      buckets.forEach(b => mkG(`${b.name} · ${b.items.length}`, b.id || NOGROUP));
+    }
     const chips = $('#creatorChips'); chips.replaceChildren();
     const mk = (label, id) => {
       const c = document.createElement('button'); c.className = 'fchip' + ((creatorFilter ?? null) === id ? ' on' : '');
       c.textContent = label; c.onclick = () => { creatorFilter = id; render(); };
       chips.appendChild(c);
     };
-    mk('Tutte', null);
-    BOOT.creators.filter(c => c.active).forEach(c => mk(`${c.emoji} ${cap(c.name)}`, c.id));
+    mk(groupFilter ? 'Tutto il gruppo' : 'Tutte', null);
+    buckets.filter(b => !groupFilter || (b.id || NOGROUP) === groupFilter)
+      .forEach(b => b.items.forEach(c => mk(`${c.emoji} ${cap(c.name)}`, c.id)));
   }
 
   const rows = currentRows();
@@ -624,7 +725,7 @@ function render(){
 
   $('#k1l').textContent = 'Totale ' + (allMonths ? 'complessivo' : periodLabel());
   $('#k1').textContent = EUR(tot);
-  $('#k1m').textContent = rows.length + ' vendite esterne';
+  $('#k1m').textContent = rows.length + ' vendite esterne' + (seesAll() && groupFilter && !creatorFilter ? ' · ' + groupName(groupFilter === NOGROUP ? null : groupFilter) : '');
   $('#k2').textContent = rows.length ? EUR(Math.round(tot / rows.length)) : '—';
 
   const daily = new Map();
@@ -792,42 +893,91 @@ function renderTable(rows){
       };
       tr.lastElementChild.appendChild(del);
     }
+    if (isAdmin()) {
+      const ed = document.createElement('span'); ed.className = 'edit'; ed.textContent = '✏️'; ed.title = 'Modifica vendita';
+      ed.onclick = () => openSaleEditor(r);
+      tr.firstElementChild.prepend(ed);
+    }
     tb.appendChild(tr);
   });
 }
 
 /* ================= admin: form ================= */
-function fillAdminForm(){
-  const sel = $('#selCreator'); sel.replaceChildren();
-  BOOT.creators.filter(c => c.active).forEach(c => {
-    const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.emoji} ${cap(c.name)}`;
-    sel.appendChild(o);
-  });
-  const sv = $('#selVend'); sv.replaceChildren();
+// riempie le tendine di un form vendita. Niente preselezione: chi registra
+// deve scegliere venditore, creator e provider (campi obbligatori).
+// extra = valori già registrati da tenere selezionabili anche se non più attivi (modifica)
+function populateSaleSelects(form, { creators, extra = {} }){
+  const blank = (sel, txt) => { sel.replaceChildren(new Option(txt, '')); };
+  const sc = form.elements.creator; blank(sc, '— Seleziona la creator —');
+  fillGroupedSelect(sc, byGroup(creators, c => c.group_id), c => [c.id, `${c.emoji} ${cap(c.name)}${c.active === false ? ' (archiviata)' : ''}`]);
+
+  const sv = form.elements.venditore; sv.replaceChildren();
   const pick = can('sales_pick_seller');
-  (pick ? (BOOT.venditori || []) : (BOOT.seller ? [BOOT.seller.name] : [])).forEach(n => {
-    const o = document.createElement('option'); o.value = n; o.textContent = cap(n);
-    sv.appendChild(o);
-  });
-  if (!pick) { sv.disabled = true; sv.style.opacity = '0.7'; sv.title = 'Le tue vendite vengono registrate a tuo nome'; }
-  const sp = $('#selProvider'); sp.replaceChildren();
-  (BOOT.providers || []).forEach(p => {
-    const o = document.createElement('option'); o.value = p; o.textContent = p;
-    sp.appendChild(o);
-  });
-  const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  $('#addForm').dataora.value = now.toISOString().slice(0,16);
-  $('#addForm').realizzato.closest('label').style.display = can('sales_verify') ? '' : 'none';
+  if (pick) {
+    blank(sv, '— Seleziona il venditore —');
+    let sellers = (BOOT.sellers_list && BOOT.sellers_list.length) ? BOOT.sellers_list : (BOOT.venditori || []).map(n => ({ name: n }));
+    if (extra.venditore && !sellers.some(s => s.name === extra.venditore)) sellers = [...sellers, { name: extra.venditore }];
+    fillGroupedSelect(sv, byGroup(sellers, s => s.group_id), s => [s.name, `${s.emoji ? s.emoji + ' ' : ''}${cap(s.name)}`]);
+    sv.disabled = false; sv.style.opacity = ''; sv.title = '';
+  } else {
+    // senza il permesso di scelta la vendita va sempre a proprio nome: unica opzione possibile
+    if (BOOT.seller) sv.appendChild(new Option(cap(BOOT.seller.name), BOOT.seller.name));
+    else blank(sv, '— nessuna carta venditore —');
+    sv.disabled = true; sv.style.opacity = '0.7'; sv.title = 'Le tue vendite vengono registrate a tuo nome';
+  }
+
+  const sp = form.elements.provider; blank(sp, '— Seleziona il provider —');
+  const provs = [...(BOOT.providers || [])];
+  if (extra.provider && !provs.some(p => p.toUpperCase() === extra.provider.toUpperCase())) provs.push(extra.provider);
+  provs.forEach(p => sp.appendChild(new Option(p, p)));
 }
+
+function fillAdminForm(){
+  const form = $('#addForm');
+  populateSaleSelects(form, { creators: BOOT.creators.filter(c => c.active) });
+  const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  form.dataora.value = now.toISOString().slice(0,16);
+  form.realizzato.closest('label').style.display = can('sales_verify') ? '' : 'none';
+  delete form.dataset.tried;
+  REQ.forEach(n => updateReq(form, n));
+}
+
+/* campi obbligatori: la nota «*campo obbligatorio» resta finché il campo è vuoto,
+   diventa rossa dopo un tentativo di invio e sparisce appena il campo è compilato */
+const REQ = ['venditore', 'creator', 'prezzo', 'provider'];
+function reqFilled(form, name){
+  const v = (form.elements[name].value || '').trim();
+  return name === 'prezzo' ? parseFloat(v) > 0 : !!v;
+}
+function updateReq(form, name){
+  const lab = form.querySelector(`[data-req="${name}"]`); if (!lab) return true;
+  const ok = reqFilled(form, name), err = !ok && !!form.dataset.tried;
+  const note = lab.querySelector('.req');
+  note.style.display = ok ? 'none' : '';
+  note.classList.toggle('err', err);
+  lab.classList.toggle('bad', err);
+  return ok;
+}
+function validateReq(form){
+  form.dataset.tried = '1';
+  return REQ.map(n => updateReq(form, n)).every(Boolean);
+}
+function wireReq(form){
+  const h = e => { if (e.target.name && REQ.includes(e.target.name)) updateReq(form, e.target.name); };
+  form.addEventListener('input', h); form.addEventListener('change', h);
+}
+wireReq($('#addForm'));
 
 $('#addForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const f = new FormData(e.target); const btn = $('#addBtn'); btn.disabled = true;
+  const form = e.target;
+  if (!validateReq(form)) return toast('Compila i campi obbligatori *');
+  const f = new FormData(form); const btn = $('#addBtn'); btn.disabled = true;
   try {
     const res = await rpc('ve_add_sale', {
       p_token: TOKEN,
       p_creator_id: f.get('creator'),
-      p_venditore: f.get('venditore'),
+      p_venditore: form.elements.venditore.value,
       p_sold_at: f.get('dataora') ? new Date(f.get('dataora')).toISOString() : new Date().toISOString(),
       p_fan: f.get('fan') || '',
       p_prezzo: parseFloat(f.get('prezzo')),
@@ -845,20 +995,70 @@ $('#addForm').addEventListener('submit', async e => {
   btn.disabled = false;
 });
 
-$('#creatorForm').addEventListener('submit', async e => {
+/* ================= admin: modifica vendita ================= */
+function openSaleEditor(r){
+  if (!isAdmin()) return;
+  const form = document.createElement('form'); form.className = 'formgrid'; form.noValidate = true;
+  form.innerHTML = `
+    <label class="f" data-req="venditore">Venditore *<select name="venditore"></select><span class="req">*campo obbligatorio</span></label>
+    <label class="f">Data e ora<input type="datetime-local" name="dataora"></label>
+    <label class="f" data-req="creator">Creator *<select name="creator"></select><span class="req">*campo obbligatorio</span></label>
+    <label class="f">@ Fan<input type="text" name="fan" placeholder="facoltativo"></label>
+    <label class="f" data-req="prezzo">Prezzo (€) *<input type="number" name="prezzo" min="0.01" step="0.01"><span class="req">*campo obbligatorio</span></label>
+    <label class="f" data-req="provider">Provider di pagamento *<select name="provider"></select><span class="req">*campo obbligatorio</span></label>
+    <label class="f full">Note<input type="text" name="note"></label>
+    <label class="f full" style="flex-direction:row; align-items:center; gap:8px;"><input type="checkbox" name="realizzato" style="width:16px;height:16px;"> Realizzato / verificato</label>`;
+  populateSaleSelects(form, { creators: BOOT.creators, extra: { venditore: r.venditore, provider: r.provider } });
+  form.elements.creator.value = r.creator_id;
+  form.elements.venditore.value = r.venditore;
+  form.elements.provider.value = (BOOT.providers || []).find(p => p.toUpperCase() === r.provider.toUpperCase()) || r.provider;
+  form.elements.dataora.value = new Date(r.d.getTime() - r.d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  form.elements.fan.value = r.fan || '';
+  form.elements.prezzo.value = r.prezzo;
+  form.elements.note.value = r.note || '';
+  form.elements.realizzato.checked = !!r.realizzato;
+  wireReq(form); REQ.forEach(n => updateReq(form, n));
+  formModal({
+    title: '✏️ Modifica vendita', body: form, okLabel: 'Salva modifiche',
+    onOk: async () => {
+      if (!validateReq(form)) { toast('Compila i campi obbligatori *'); return false; }
+      const el = form.elements;
+      if (!el.dataora.value) { toast('Data e ora mancanti'); return false; }
+      try {
+        const res = await rpc('ve_update_sale', {
+          p_token: TOKEN || null, p_sale_id: r.id,
+          p_creator_id: el.creator.value, p_venditore: el.venditore.value,
+          p_sold_at: new Date(el.dataora.value).toISOString(),
+          p_fan: el.fan.value, p_prezzo: parseFloat(el.prezzo.value),
+          p_provider: el.provider.value, p_note: el.note.value, p_realizzato: el.realizzato.checked
+        });
+        if (res.error) { toast('Errore: ' + res.error); return false; }
+        toast('Vendita aggiornata ✓'); reload(true);
+        return true;
+      } catch(e){ toast('Errore di rete, riprova'); return false; }
+    }
+  });
+}
+
+/* ================= admin: creator (form in «Nuova vendita» e in «Link») ================= */
+document.querySelectorAll('.creatorForm').forEach(form => form.addEventListener('submit', async e => {
   e.preventDefault();
-  const f = new FormData(e.target);
+  const f = new FormData(form);
+  const out = form.parentElement.querySelector('.newCreatorOut');
   try {
     const res = await rpc('ve_add_creator', { p_token: TOKEN, p_name: f.get('cname'), p_emoji: f.get('cemoji') || '' });
     if (res.error) return toast('Errore: ' + res.error);
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
-    fillAdminForm(); renderLinks(); renderGroups(); render();
+    if (isAdmin() && f.get('cgroup')) {
+      const g = await rpc('ve_set_group', { p_token: TOKEN || null, p_kind: 'creator', p_id: res.id, p_group_id: f.get('cgroup') });
+      if (g.error) toast('Creator creata, ma gruppo non assegnato: ' + g.error);
+    }
+    await refreshAll();
     const link = location.origin + location.pathname + '?t=' + res.token;
-    $('#newCreatorOut').innerHTML = `Creata <b>${esc(res.name)}</b> — link personale: <code style="font-size:11px;">${link}</code>`;
+    if (out) out.innerHTML = `Creata <b>${esc(res.name)}</b> — link personale: <code style="font-size:11px;">${link}</code>`;
     toast('Creator creata ✓');
-    e.target.reset();
+    form.reset();
   } catch(err){ toast('Errore di rete, riprova'); }
-});
+}));
 
 /* ================= admin: link creator e venditori ================= */
 function linkRow(label, url){
@@ -871,13 +1071,83 @@ function linkRow(label, url){
 }
 const tokenUrl = t => location.origin + location.pathname + '?t=' + t;
 
+/* controlli admin su una riga anagrafica: gruppo, modifica nome/emoji, elimina */
+function groupSelect(cur, onPick){
+  const s = document.createElement('select'); s.className = 'minisel'; s.title = 'Gruppo';
+  s.appendChild(new Option('Senza gruppo', ''));
+  groupsList().forEach(g => s.appendChild(new Option(g.name, g.id)));
+  s.appendChild(new Option('＋ Nuovo gruppo…', '__new'));
+  const prev = validGroup(cur) || '';
+  s.value = prev;
+  s.onchange = async () => {
+    let gid = s.value;
+    if (gid === '__new') {
+      const name = await askText({ title: 'Nuovo gruppo', label: 'Nome del gruppo', placeholder: 'es. Gruppo A' });
+      if (!name) { s.value = prev; return; }
+      const res = await rpc('ve_save_group', { p_token: TOKEN || null, p_id: null, p_name: name });
+      if (res.error) { toast('Errore: ' + res.error); s.value = prev; return; }
+      gid = res.id;
+    }
+    s.disabled = true;
+    const ok = await onPick(gid || null);
+    if (!ok) { s.value = prev; s.disabled = false; return; }
+    await refreshAll();
+  };
+  return s;
+}
+function adminRowControls(row, kind, item){
+  const label = kind === 'creator' ? 'la creator' : 'il venditore';
+  row.insertBefore(groupSelect(item.group_id, async gid => {
+    try {
+      const res = await rpc('ve_set_group', { p_token: TOKEN || null, p_kind: kind, p_id: item.id, p_group_id: gid });
+      if (res.error) { toast('Errore: ' + res.error); return false; }
+      toast(gid ? `Spostato in «${groupName(gid)}» ✓` : 'Rimosso dal gruppo'); return true;
+    } catch(e){ toast('Errore di rete, riprova'); return false; }
+  }), row.querySelector('code').nextSibling);
+  const bE = document.createElement('button'); bE.className = 'copybtn'; bE.textContent = '✏️'; bE.title = 'Modifica nome ed emoji';
+  bE.onclick = async () => {
+    const v = await askNameEmoji(kind === 'creator' ? 'Modifica creator' : 'Modifica venditore', item);
+    if (!v) return;
+    try {
+      const res = await rpc(kind === 'creator' ? 've_update_creator' : 've_update_seller',
+        { p_token: TOKEN || null, p_id: item.id, p_name: v.name, p_emoji: v.emoji });
+      if (res.error) return toast('Errore: ' + res.error);
+      toast('Modifiche salvate ✓'); await refreshAll(); reload(true);
+    } catch(e){ toast('Errore di rete, riprova'); }
+  };
+  const bD = document.createElement('button'); bD.className = 'copybtn'; bD.textContent = '🗑'; bD.title = 'Elimina';
+  bD.onclick = async () => {
+    const ok = await veModal({
+      emoji: '🗑', title: `Eliminare ${label} ${esc(cap(item.name))}?`,
+      html: `<p>${kind === 'creator' ? 'Il suo link e il codice smettono subito di funzionare.' : 'Il suo link (e l\'eventuale login) smettono subito di funzionare.'}</p>`,
+      hint: 'Se ha vendite nello storico viene archiviato: sparisce dagli elenchi ma le vendite restano nel registro e nei totali.',
+      okLabel: 'Elimina', cancelLabel: 'Annulla'
+    });
+    if (!ok) return;
+    try {
+      const res = await rpc(kind === 'creator' ? 've_delete_creator' : 've_delete_seller', { p_token: TOKEN || null, p_id: item.id });
+      if (res.error) return toast('Errore: ' + res.error);
+      toast(res.archived ? 'Archiviato (lo storico vendite resta) ✓' : 'Eliminato ✓');
+      if (creatorFilter === item.id) creatorFilter = null;
+      await refreshAll();
+      if (kind === 'seller' && can('team_manage')) renderTeam();
+    } catch(e){ toast('Errore di rete, riprova'); }
+  };
+  row.appendChild(bE); row.appendChild(bD);
+}
+function groupHead(wrap, name){
+  const h = document.createElement('div'); h.className = 'grouphead'; h.textContent = name; wrap.appendChild(h);
+}
+
 async function renderLinks(){
   const wrap = $('#linkList'); wrap.innerHTML = '<div class="empty">Carico i link…</div>';
   try {
     const list = await rpc('ve_creator_links', { p_token: TOKEN });
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
     wrap.replaceChildren();
-    list.forEach(c => {
+    const buckets = byGroup(list, c => c.group_id);
+    const showHeads = buckets.some(b => b.id);
+    buckets.forEach(b => { if (showHeads) groupHead(wrap, b.name); b.items.forEach(c => {
       const row = linkRow(`${esc(c.emoji)} ${esc(cap(c.name))}`, tokenUrl(c.token));
       const pill = document.createElement('span'); pill.className = 'pill';
       pill.textContent = 'codice: ' + c.access_code;
@@ -896,8 +1166,9 @@ async function renderLinks(){
         };
         row.appendChild(b);
       }
+      if (isAdmin()) adminRowControls(row, 'creator', c);
       wrap.appendChild(row);
-    });
+    }); });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
 }
 
@@ -908,8 +1179,77 @@ async function renderSellerLinks(){
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
     if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun venditore: crealo dal form qui sopra.</div>'; return; }
     wrap.replaceChildren();
-    list.forEach(s => wrap.appendChild(linkRow(`🧑‍💼 ${esc(cap(s.name))}`, tokenUrl(s.token))));
+    const buckets = byGroup(list, s => s.group_id);
+    const showHeads = buckets.some(b => b.id);
+    buckets.forEach(b => { if (showHeads) groupHead(wrap, b.name); b.items.forEach(s => {
+      const row = linkRow(`${esc(s.emoji || '🧑‍💼')} ${esc(cap(s.name))}`, tokenUrl(s.token));
+      if (isAdmin() && s.id) adminRowControls(row, 'seller', s);
+      wrap.appendChild(row);
+    }); });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
+}
+
+/* ================= admin: gruppi ================= */
+function fillGroupSelects(){
+  document.querySelectorAll('.groupSel').forEach(sel => {
+    const cur = sel.value; sel.replaceChildren(new Option('Senza gruppo', ''));
+    groupsList().forEach(g => sel.appendChild(new Option(g.name, g.id)));
+    sel.value = validGroup(cur) || '';
+  });
+}
+
+function renderGroupsAdmin(){
+  const wrap = $('#groupsAdmin'); if (!wrap) return;
+  wrap.replaceChildren();
+  const gs = groupsList();
+  if (!gs.length) { wrap.innerHTML = '<div class="empty" style="padding:14px 0;">Nessun gruppo: crealo qui sopra o dalla tendina accanto a una creator.</div>'; return; }
+  const sellers = BOOT.sellers_list || [];
+  gs.forEach(g => {
+    const nc = (BOOT.creators || []).filter(c => c.active && c.group_id === g.id).length;
+    const ns = sellers.filter(s => s.group_id === g.id).length;
+    const row = document.createElement('div'); row.className = 'linkrow';
+    row.innerHTML = `<div class="who">${esc(g.name)}</div><code>${nc} creator · ${ns} venditori</code>`;
+    const bR = document.createElement('button'); bR.className = 'copybtn'; bR.textContent = 'Rinomina';
+    bR.onclick = async () => {
+      const name = await askText({ title: 'Rinomina gruppo', label: 'Nome del gruppo', value: g.name });
+      if (!name || name === g.name) return;
+      const res = await rpc('ve_save_group', { p_token: TOKEN || null, p_id: g.id, p_name: name });
+      if (res.error) return toast('Errore: ' + res.error);
+      toast('Gruppo rinominato ✓'); refreshAll();
+    };
+    const bD = document.createElement('button'); bD.className = 'copybtn'; bD.textContent = 'Elimina';
+    bD.onclick = async () => {
+      const ok = await veModal({ emoji: '🗂', title: `Eliminare il gruppo «${esc(g.name)}»?`,
+        html: '<p>Creator e venditori del gruppo finiscono in «Senza gruppo». Nessuna vendita viene toccata.</p>',
+        okLabel: 'Elimina gruppo' });
+      if (!ok) return;
+      const res = await rpc('ve_delete_group', { p_token: TOKEN || null, p_id: g.id });
+      if (res.error) return toast('Errore: ' + res.error);
+      if (groupFilter === g.id) groupFilter = null;
+      toast('Gruppo eliminato'); refreshAll();
+    };
+    row.appendChild(bR); row.appendChild(bD);
+    wrap.appendChild(row);
+  });
+}
+
+$('#groupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = new FormData(e.target).get('gname');
+  try {
+    const res = await rpc('ve_save_group', { p_token: TOKEN || null, p_id: null, p_name: name });
+    if (res.error) return toast('Errore: ' + res.error);
+    toast(`Gruppo «${res.name}» creato ✓`); e.target.reset(); refreshAll();
+  } catch(err){ toast('Errore di rete, riprova'); }
+});
+
+// ricarica bootstrap e tutti gli elenchi che dipendono da creator/venditori/gruppi
+async function refreshAll(){
+  await refreshBoot();
+  if (isAdmin()) { fillGroupSelects(); renderGroupsAdmin(); }
+  if (can('links_view')) { renderLinks(); renderSellerLinks(); }
+  if (can('groups_manage')) renderGroups();
+  render();
 }
 
 $('#sellerForm').addEventListener('submit', async e => {
@@ -920,9 +1260,7 @@ $('#sellerForm').addEventListener('submit', async e => {
     if (res.error) return toast('Errore: ' + res.error);
     toast(`Venditore ${res.name} creato ✓`);
     e.target.reset();
-    renderSellerLinks(); renderGroups();
-    BOOT = await rpc('ve_bootstrap', { p_token: TOKEN || null });
-    fillAdminForm();
+    await refreshAll();
   } catch(err){ toast('Errore di rete, riprova'); }
 });
 
@@ -989,9 +1327,12 @@ async function renderGroups(){
     if (seq !== groupSeq) return; // è partito un refresh più recente: non sovrascrivere
     if (list.error) { wrap.innerHTML = '<div class="empty">Non autorizzato.</div>'; return; }
     if (!list.length) { wrap.innerHTML = '<div class="empty">Nessun venditore attivo: crea prima gli account qui sopra.</div>'; return; }
-    const activeCreators = (BOOT.creators || []).filter(c => c.active);
+    const activeCreators = byGroup((BOOT.creators || []).filter(c => c.active), c => c.group_id).flatMap(b => b.items);
+    const sGroup = id => ((BOOT.sellers_list || []).find(x => x.id === id) || {}).group_id;
     wrap.replaceChildren();
-    list.forEach(s => {
+    const buckets = byGroup(list, s => sGroup(s.seller_id));
+    const showHeads = buckets.some(b => b.id);
+    buckets.forEach(bk => { if (showHeads) groupHead(wrap, bk.name); bk.items.forEach(s => {
       const row = document.createElement('div'); row.className = 'linkrow'; row.style.alignItems = 'flex-start';
       row.innerHTML = `<div class="who" style="padding-top:4px;">🧑‍💼 ${esc(cap(s.name))}</div>`;
       const chips = document.createElement('div'); chips.className = 'fchips'; chips.style.flex = '1';
@@ -1013,7 +1354,7 @@ async function renderGroups(){
       });
       row.appendChild(chips);
       wrap.appendChild(row);
-    });
+    }); });
   } catch(e){ wrap.innerHTML = '<div class="empty">Errore di rete.</div>'; }
 }
 
@@ -1217,6 +1558,7 @@ $('#csvBtn').onclick = () => {
   lines.push(['Totale','','','','', eur(tot), '', '', '', '', ''].join(';'));
   let suffix = '';
   if (creatorFilter) suffix = '_' + ((BOOT.creators.find(c => c.id === creatorFilter) || {}).name || '').toLowerCase().replace(/\s+/g, '-');
+  else if (groupFilter) suffix = '_' + groupName(groupFilter === NOGROUP ? null : groupFilter).toLowerCase().replace(/\s+/g, '-');
   else if (BOOT.role === 'creator') suffix = '_' + BOOT.creator.name.toLowerCase().replace(/\s+/g, '-');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -1270,6 +1612,54 @@ function veModal(o){
     document.body.appendChild(bg);
     requestAnimationFrame(() => bg.classList.add('show'));
   });
+}
+
+/* modal con un form: onOk() → true chiude, false lascia aperto (es. errore di validazione) */
+function formModal({ title, body, okLabel, cancelLabel, onOk }){
+  return new Promise(resolve => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    const m = document.createElement('div'); m.className = 'modal form';
+    const h = document.createElement('h3'); h.textContent = title; m.appendChild(h);
+    m.appendChild(body);
+    const btns = document.createElement('div'); btns.className = 'm-btns';
+    const bC = document.createElement('button'); bC.className = 'copybtn'; bC.type = 'button'; bC.textContent = cancelLabel || 'Annulla';
+    const bO = document.createElement('button'); bO.className = 'btn'; bO.type = 'button'; bO.textContent = okLabel || 'Salva';
+    btns.appendChild(bC); btns.appendChild(bO); m.appendChild(btns); bg.appendChild(m);
+    const done = v => { bg.classList.remove('show'); setTimeout(() => bg.remove(), 200); resolve(v); };
+    bg.onclick = e => { if (e.target === bg) done(false); };
+    bC.onclick = () => done(false);
+    const submit = async () => { bO.disabled = true; const ok = await onOk(); bO.disabled = false; if (ok) done(true); };
+    bO.onclick = submit;
+    if (body.tagName === 'FORM') body.addEventListener('submit', e => { e.preventDefault(); submit(); });
+    document.body.appendChild(bg);
+    requestAnimationFrame(() => { bg.classList.add('show'); const f = body.querySelector('input:not([type=checkbox]),select'); if (f) f.focus(); });
+  });
+}
+
+async function askText({ title, label, placeholder, value }){
+  const form = document.createElement('form'); form.className = 'formgrid'; form.noValidate = true;
+  form.innerHTML = `<label class="f full">${esc(label)}<input type="text" name="v" placeholder="${esc(placeholder || '')}" value="${esc(value || '')}"></label>`;
+  let out = null;
+  const ok = await formModal({ title, body: form, okLabel: 'Salva', onOk: () => {
+    out = form.elements.v.value.trim();
+    if (!out) { toast('Inserisci un nome'); return false; }
+    return true;
+  }});
+  return ok ? out : null;
+}
+
+async function askNameEmoji(title, item){
+  const form = document.createElement('form'); form.className = 'formgrid'; form.noValidate = true;
+  form.innerHTML = `
+    <label class="f">Nome<input type="text" name="name" value="${esc(item.name)}"></label>
+    <label class="f">Emoji<input type="text" name="emoji" maxlength="4" value="${esc(item.emoji || '')}"></label>`;
+  let out = null;
+  const ok = await formModal({ title, body: form, okLabel: 'Salva', onOk: () => {
+    out = { name: form.elements.name.value.trim(), emoji: form.elements.emoji.value.trim() };
+    if (!out.name) { toast('Il nome non può essere vuoto'); return false; }
+    return true;
+  }});
+  return ok ? out : null;
 }
 </script>
 </body>
