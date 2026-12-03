@@ -312,6 +312,16 @@
       <div class="banner" id="inflowwStatus" style="margin:4px 0 12px;"></div>
       <div id="groupsAdmin"></div>
     </div>
+    <div class="card adminOnly" style="margin-bottom:14px; display:none;">
+      <h3>Chiavi API</h3>
+      <div class="sub">Accesso in <b>sola lettura</b> alle vendite per altri programmi (Prime Admin, contabilità) tramite l'endpoint <code>/functions/v1/prime-admin-feed</code>. La chiave si vede <b>una sola volta</b>, appena creata.</div>
+      <form id="feedKeyForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+        <label class="f" style="flex:1; min-width:200px;">Nome (a cosa serve)<input type="text" name="klabel" required maxlength="120" placeholder="es. Prime Admin"></label>
+        <label class="f" style="width:170px;">Scadenza (facoltativa)<input type="date" name="kexp"></label>
+        <button class="btn" type="submit">Genera chiave</button>
+      </form>
+      <div id="feedKeyList"></div>
+    </div>
     <div class="card"><h3>Link delle creator</h3><div class="sub">Copia e invia — funzionano anche embeddati su Notion</div><div id="linkList"></div></div>
     <div class="card" style="margin-top:14px;">
       <h3>Link dei venditori (alternativa senza login)</h3>
@@ -554,7 +564,7 @@ function fillGroupedSelect(sel, buckets, toOpt){
     $('#creatorForm').closest('.card').style.display = can('creators_manage') ? '' : 'none';
     if (isAdmin()) {
       document.querySelectorAll('.adminOnly').forEach(el => { el.style.display = ''; });
-      fillGroupSelects(); renderGroupsAdmin();
+      fillGroupSelects(); renderGroupsAdmin(); loadFeedKeys();
     }
     if (!can('sales_export')) { $('#csvBtn').style.display = 'none'; $('#printBtn').style.display = 'none'; }
     if (can('links_view')) { renderLinks(); renderSellerLinks(); }
@@ -1317,6 +1327,82 @@ $('#groupForm').addEventListener('submit', async e => {
     if (res.error) return toast('Errore: ' + res.error);
     toast(`Gruppo «${res.name}» creato ✓`); e.target.reset(); refreshAll();
   } catch(err){ toast('Errore di rete, riprova'); }
+});
+
+/* ---------- chiavi API del feed vendite (solo Admin) ---------- */
+const FEED_URL = SUPA + '/functions/v1/prime-admin-feed';
+const dayIT = s => s ? new Date(s).toLocaleDateString('it-IT', { day:'2-digit', month:'short', year:'numeric' }) : '';
+
+async function loadFeedKeys(){
+  const wrap = $('#feedKeyList'); if (!wrap) return;
+  let res;
+  try { res = await rpc('ve_feed_keys', { p_token: TOKEN || null }); }
+  catch(e){ wrap.innerHTML = '<div class="empty" style="padding:14px 0;">Elenco non disponibile, riprova.</div>'; return; }
+  if (res.error) { wrap.innerHTML = `<div class="empty" style="padding:14px 0;">${esc(res.error)}</div>`; return; }
+  wrap.replaceChildren();
+  if (!res.keys.length) { wrap.innerHTML = '<div class="empty" style="padding:14px 0;">Nessuna chiave: generala qui sopra.</div>'; return; }
+  res.keys.forEach(k => {
+    const row = document.createElement('div'); row.className = 'linkrow';
+    const state = k.revoked_at ? `revocata il ${dayIT(k.revoked_at)}`
+      : !k.active ? `scaduta il ${dayIT(k.expires_at)}`
+      : k.expires_at ? `attiva · scade il ${dayIT(k.expires_at)}` : 'attiva · senza scadenza';
+    const used = k.last_used_at ? `usata il ${dayIT(k.last_used_at)}` : 'mai usata';
+    row.innerHTML = `<div class="who">🔑 ${esc(k.label)} <span class="pill">${esc(state)}</span></div><code>creata il ${dayIT(k.created_at)} · ${used}</code>`;
+    if (!k.active) row.style.opacity = '.55';
+    else {
+      const b = document.createElement('button'); b.className = 'copybtn'; b.textContent = 'Revoca';
+      b.onclick = async () => {
+        const ok = await veModal({ emoji: '🔒', title: `Revocare la chiave «${esc(k.label)}»?`,
+          html: '<p>Il programma che la usa non potrà più leggere le vendite. Non si può annullare: in caso serve una chiave nuova.</p>',
+          okLabel: 'Revoca chiave' });
+        if (!ok) return;
+        try {
+          const r = await rpc('ve_revoke_feed_key', { p_token: TOKEN || null, p_id: k.id });
+          if (r.error) return toast('Errore: ' + r.error);
+          toast('Chiave revocata'); loadFeedKeys();
+        } catch(e){ toast('Errore di rete, riprova'); }
+      };
+      row.appendChild(b);
+    }
+    wrap.appendChild(row);
+  });
+}
+
+function showNewFeedKey(res){
+  const body = document.createElement('div');
+  const example = `curl "${FEED_URL}?from=2026-11-01&to=2026-11-30&limit=500" \\\n  -H "Authorization: Bearer ${res.key}" \\\n  -H "X-Prime-Feed-Version: 1" \\\n  -H "X-Request-Id: $(uuidgen)"`;
+  body.innerHTML = `
+    <p style="margin:0 0 10px;">Copiala adesso e salvala nel programma che la userà: <b>chiusa questa finestra non si potrà più vedere</b>.</p>
+    <label class="f full">Chiave API<input type="text" readonly value="${esc(res.key)}" style="font-family:ui-monospace,monospace; font-size:12.5px;"></label>
+    <button type="button" class="btn" data-copy="key" style="margin:8px 0 14px;">Copia chiave</button>
+    <label class="f full">Indirizzo<input type="text" readonly value="${esc(FEED_URL)}" style="font-family:ui-monospace,monospace; font-size:12.5px;"></label>
+    <div class="hint" style="margin-top:10px;">Header: <code>Authorization: Bearer &lt;chiave&gt;</code>, <code>X-Prime-Feed-Version: 1</code>, <code>X-Request-Id: &lt;UUID&gt;</code>. Parametri: <code>from</code>, <code>to</code> (AAAA-MM-GG, max 366 giorni), <code>limit</code> (1–500), poi <code>cursor</code>.</div>
+    <button type="button" class="copybtn" data-copy="curl" style="margin-top:10px;">Copia esempio curl</button>`;
+  const copy = async (txt, btn, label) => {
+    try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copiato ✓'; setTimeout(() => btn.textContent = label, 1800); }
+    catch(e){ body.querySelector('input').select(); toast('Seleziona e copia a mano'); }
+  };
+  body.querySelector('[data-copy="key"]').onclick = e => copy(res.key, e.target, 'Copia chiave');
+  body.querySelector('[data-copy="curl"]').onclick = e => copy(example, e.target, 'Copia esempio curl');
+  body.querySelector('input').onfocus = e => e.target.select();
+  return formModal({ title: `Chiave «${res.label}» creata`, body, okLabel: 'Ho copiato la chiave', cancelLabel: 'Chiudi', onOk: () => true });
+}
+
+$('#feedKeyForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const label = String(fd.get('klabel') || '').trim();
+  if (!label) return toast('Dai un nome alla chiave');
+  const exp = fd.get('kexp');
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  try {
+    const res = await rpc('ve_create_feed_key', { p_token: TOKEN || null, p_label: label,
+      p_expires_at: exp ? new Date(exp + 'T23:59:59').toISOString() : null });
+    if (res.error) return toast('Errore: ' + res.error);
+    e.target.reset(); loadFeedKeys();
+    await showNewFeedKey(res);
+  } catch(err){ toast('Errore di rete, riprova'); }
+  finally { btn.disabled = false; }
 });
 
 // ricarica bootstrap e tutti gli elenchi che dipendono da creator/venditori/gruppi
